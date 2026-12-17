@@ -1,0 +1,22 @@
+# Changelog
+
+## 2026-12-17 — Inicio de la documentación de migración
+
+### Proyecto
+- Creada la estructura inicial del repositorio para Ender 3 V2 con BIGTREETECH Manta E3EZ y CB1.
+- Se adopta una organización por hardware, instalación, migración, configuración, periféricos, mantenimiento y recuperación.
+
+### Migración Bookworm → Debian 13 Trixie
+- Documentado el uso de la imagen oficial BIGTREETECH CB1 Debian 13 Klipper V3.1.0.
+- Documentado el primer arranque, acceso SSH y detección de la Manta E3EZ por USB.
+- Registrada la restauración de configuración Klipper y la conservación de los archivos nuevos de Moonraker.
+
+### Estado técnico
+- Klipper carga la configuración y comunica con la Manta STM32G0B1 y la MCU Linux del CB1.
+- Crowsnest inicia ustreamer en `/dev/video0` a 640×480 y 15 FPS.
+- Pruebas funcionales de movimiento, sonda, acelerómetro, cámara y impresión todavía pendientes.
+
+### Seguridad
+- Se mantiene la microSD original con Bookworm como medio de recuperación.
+- No se flashea la Manta durante esta migración.
+- No se incorpora el antiguo archivo Eddy residual ni se publican credenciales.
