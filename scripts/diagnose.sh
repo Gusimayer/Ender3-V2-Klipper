@@ -123,7 +123,7 @@ fi
 
 section "APT PACKAGE STATE (LOCAL CACHE ONLY)"
 if command -v apt >/dev/null 2>&1; then
-    upgradable="$(apt list --upgradable 2>/dev/null | awk 'NR > 1 && /\\// { n++ } END { print n+0 }')"
+    upgradable="$(apt list --upgradable 2>/dev/null | awk 'NR > 1 && index($0, \"/\") { n++ } END { print n+0 }')"
     printf 'Packages marked upgradable in local APT cache: %s\n' "$upgradable"
     echo "APT upgrade simulation (no package changes are made):"
     if command -v apt-get >/dev/null 2>&1; then
