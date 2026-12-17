@@ -26,3 +26,9 @@
 - Instalado `v4l-utils` sin actualizar paquetes existentes ni retirar componentes.
 - Registrados los formatos GRBG y YUYV y los modos anunciados por el dispositivo.
 - Se mantiene Crowsnest a 15 FPS hasta validar la negociación real de ustreamer y la visualización desde Mainsail.
+
+
+## 2026-12-17 — Identificación y formato actual de la cámara
+- Registrado el controlador V4L2 `ov534` y la identificación `USB Camera-B4.09.24.1`.
+- Confirmado formato activo YUYV 640×480.
+- Aclarado que el valor 255 FPS de Streaming Parameters no se toma como tasa real de captura; se mantiene Crowsnest a 15 FPS hasta verificar el stream efectivo.
