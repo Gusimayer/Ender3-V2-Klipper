@@ -2,7 +2,23 @@
 
 ## Objetivo original
 
-El proyecto comenzó con la intención de crear un script para automatizar las actualizaciones de la Ender 3 V2. Durante la preparación se decidió instalar una imagen limpia y actual de BIGTREETECH Debian 13 Trixie en el CB1. El trabajo de actualización automática queda pendiente y se abordará sobre esta base ya documentada.
+El proyecto comenzó con la intención de crear un script para automatizar las actualizaciones de la Ender 3 V2. Durante la preparación se decidió instalar una imagen limpia y actual de BIGTREETECH Debian 13 Trixie en el CB1. El trabajo de actualización automática se desarrollará sobre esta base documentada.
+
+## Primera herramienta: diagnóstico de solo lectura
+
+Se ha añadido [`scripts/diagnose.sh`](../../scripts/diagnose.sh). Su objetivo es recoger una fotografía del estado del sistema antes de diseñar operaciones de actualización.
+
+El script:
+- Informa de SO, kernel, arquitectura, almacenamiento y memoria.
+- Consulta revisiones y estado de los repositorios Git conocidos.
+- Consulta el estado de servicios.
+- Identifica enlaces serie de MCU y socket de Klipper.
+- Cuenta paquetes actualizables según la caché APT existente.
+- Ejecuta únicamente una simulación `apt-get -s upgrade`.
+
+No ejecuta `apt update`, no instala ni elimina paquetes, no modifica archivos, no reinicia servicios y no toca firmware. No requiere privilegios `sudo`.
+
+Consulta las instrucciones de ejecución en [Scripts](../../scripts/README.md).
 
 ## Capas que deben tratarse por separado
 
@@ -18,7 +34,7 @@ No debe asumirse que una actualización de Klipper host requiere automáticament
 
 ## Estado de partida
 
-- Debian 13.4 Trixie.
+- Debian 13 Trixie (versión exacta a confirmar en cada diagnóstico).
 - Kernel 7.0.2-vendor-sunxi64.
 - Klipper host v0.13.0-636-g293e1e9d.
 - Moonraker 1ed102e.
