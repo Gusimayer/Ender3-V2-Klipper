@@ -20,3 +20,9 @@
 - Se mantiene la microSD original con Bookworm como medio de recuperación.
 - No se flashea la Manta durante esta migración.
 - No se incorpora el antiguo archivo Eddy residual ni se publican credenciales.
+
+
+## 2026-12-17 — Inspección V4L2 de la cámara
+- Instalado `v4l-utils` sin actualizar paquetes existentes ni retirar componentes.
+- Registrados los formatos GRBG y YUYV y los modos anunciados por el dispositivo.
+- Se mantiene Crowsnest a 15 FPS hasta validar la negociación real de ustreamer y la visualización desde Mainsail.
