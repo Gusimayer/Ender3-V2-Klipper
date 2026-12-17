@@ -21,14 +21,17 @@
 - No se flashea la Manta durante esta migración.
 - No se incorpora el antiguo archivo Eddy residual ni se publican credenciales.
 
-
 ## 2026-12-17 — Inspección V4L2 de la cámara
 - Instalado `v4l-utils` sin actualizar paquetes existentes ni retirar componentes.
 - Registrados los formatos GRBG y YUYV y los modos anunciados por el dispositivo.
 - Se mantiene Crowsnest a 15 FPS hasta validar la negociación real de ustreamer y la visualización desde Mainsail.
 
-
 ## 2026-12-17 — Identificación y formato actual de la cámara
 - Registrado el controlador V4L2 `ov534` y la identificación `USB Camera-B4.09.24.1`.
 - Confirmado formato activo YUYV 640×480.
 - Aclarado que el valor 255 FPS de Streaming Parameters no se toma como tasa real de captura; se mantiene Crowsnest a 15 FPS hasta verificar el stream efectivo.
+
+## 2026-12-17 — Primer script de diagnóstico
+- Añadido `scripts/diagnose.sh`, herramienta de solo lectura para recoger el estado del CB1, servicios, repositorios, MCU y caché APT.
+- Incluye simulación `apt-get -s upgrade`; no ejecuta actualizaciones ni modifica el sistema.
+- Documentadas sus instrucciones de uso y límites de seguridad.
