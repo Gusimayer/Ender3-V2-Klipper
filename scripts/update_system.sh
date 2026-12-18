@@ -120,14 +120,17 @@ check_health() {
 # Parse apt-get simulation output. We only accept upgrades of packages explicitly
 # listed as already-upgradable and never accept removals or new package installs.
 collect_upgrade_candidates() {
-    apt-get -s upgrade 2>&1 | awk '
+    local simulation
+    simulation="$(apt-get -s upgrade 2>&1)" ||
+        die "La simulación general de APT ha fallado:\\n$simulation"
+    awk '
         /^Inst / {
             name=$2
             sub(/:.*/, "", name)
             if (name != "") print name
         }
         /^Remv / { print "!!REMOVAL!!" }
-    '
+    ' <<< "$simulation"
 }
 
 simulate_explicit_upgrades() {
