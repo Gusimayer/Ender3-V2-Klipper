@@ -7,7 +7,6 @@
 set -Eeuo pipefail
 umask 077
 
-SCRIPT_NAME="$(basename "$0")"
 TIMESTAMP="$(date '+%Y%m%d-%H%M%S')"
 HOSTNAME_SHORT="$(hostname -s 2>/dev/null || hostname)"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/backups/ender3-v2}"
@@ -110,8 +109,8 @@ echo "Destino: $ARCHIVE"
 echo "Incluyendo: ${INCLUDE[*]}"
 echo "Creando archivo..."
 
-# -P preserves symbolic links as links. Component directories referenced by
-# printer_data symlinks are included separately above when present.
+# GNU tar stores symbolic links as links by default, without dereferencing them.
+# Component directories referenced by printer_data symlinks are included above.
 tar --create --gzip --file="$PARTIAL" --preserve-permissions \
     --warning=no-file-changed \
     -C "$HOME" "${INCLUDE[@]}" \
