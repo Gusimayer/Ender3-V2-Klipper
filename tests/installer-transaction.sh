@@ -69,7 +69,8 @@ run_installer "$TMP/success"
 cmp -s "$TMP/success/klipper_mcu" "$TMP/success/new-artifact"
 [[ "$(cat "$TMP/success/state/services/klipper")" == active ]]
 [[ "$(cat "$TMP/success/state/services/klipper-mcu")" == active ]]
-compgen -G "$TMP/success/klipper_mcu.previous-*" >/dev/null
+compgen -G "$TMP/success/klipper_mcu.previous-*" >/dev/null || { echo "FAIL: success case did not retain previous binary." >&2; exit 1; }
+echo "PASS: installer successful replacement and previous-binary retention."
 
 init_case "$TMP/rollback"
 rc=0
@@ -78,7 +79,8 @@ run_installer "$TMP/rollback" klipper >"$TMP/rollback/output.log" 2>&1 || rc=$?
 printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/rollback/klipper_mcu"
 [[ "$(cat "$TMP/rollback/state/services/klipper")" == active ]]
 [[ "$(cat "$TMP/rollback/state/services/klipper-mcu")" == active ]]
-grep -q 'Binario anterior restaurado' "$TMP/rollback/output.log"
+grep -q 'Binario anterior restaurado' "$TMP/rollback/output.log" || { cat "$TMP/rollback/output.log" >&2; echo "FAIL: Klipper-start rollback did not restore old binary." >&2; exit 1; }
+echo "PASS: rollback after Klipper start failure."
 
 init_case "$TMP/rollback-mcu-start"
 rc=0
@@ -87,6 +89,7 @@ run_installer "$TMP/rollback-mcu-start" klipper-mcu >"$TMP/rollback-mcu-start/ou
 printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/rollback-mcu-start/klipper_mcu"
 [[ "$(cat "$TMP/rollback-mcu-start/state/services/klipper")" == active ]]
 [[ "$(cat "$TMP/rollback-mcu-start/state/services/klipper-mcu")" == active ]]
-grep -q 'Binario anterior restaurado' "$TMP/rollback-mcu-start/output.log"
+grep -q 'Binario anterior restaurado' "$TMP/rollback-mcu-start/output.log" || { cat "$TMP/rollback-mcu-start/output.log" >&2; echo "FAIL: klipper-mcu-start rollback did not restore old binary." >&2; exit 1; }
+echo "PASS: rollback after klipper-mcu start failure."
 
 echo "PASS: installer success and rollback simulations completed."
