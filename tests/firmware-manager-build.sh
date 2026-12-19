@@ -152,6 +152,22 @@ FAIL_PROMOTION_TARGET=previous run_build manta >"$TMP/previous-mv-failure.log" 2
 grep -q 'current se ha restaurado' "$TMP/previous-mv-failure.log"
 rm -f "$TMP/mock-bin/mv"
 
+# Never replace a regular file accidentally occupying the previous pointer.
+PREVIOUS_PATH="$FIRMWARE_ROOT/artifacts/manta/previous"
+PREVIOUS_SAVED="$FIRMWARE_ROOT/artifacts/manta/.previous-test-saved"
+mv "$PREVIOUS_PATH" "$PREVIOUS_SAVED"
+printf 'do-not-overwrite\\n' > "$PREVIOUS_PATH"
+CURRENT_BEFORE_GUARD="$(readlink -f "$MANTA_CURRENT")"
+rc=0
+run_build manta >"$TMP/previous-regular-file.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+[[ -f "$PREVIOUS_PATH" && ! -L "$PREVIOUS_PATH" ]]
+grep -q 'ART/previous existe y no es un enlace simbólico' "$TMP/previous-regular-file.log"
+[[ "$(readlink -f "$MANTA_CURRENT")" == "$CURRENT_BEFORE_GUARD" ]]
+cmp -s "$PREVIOUS_PATH" <(printf 'do-not-overwrite\\n')
+rm -f "$PREVIOUS_PATH"
+mv "$PREVIOUS_SAVED" "$PREVIOUS_PATH"
+
 cmp -s "$KLIPPER_DIR/.config" <(printf 'live config sentinel\n')
 cmp -s "$TMP/live-out/sentinel" <(printf 'live output sentinel\n')
 [[ "$(git -C "$KLIPPER_DIR" status --porcelain)" == "" ]]
