@@ -199,27 +199,40 @@ build_profile() {
     chmod 600 "$artifact_dir/manifest.txt"
     sha256sum "$artifact_dir/$artifact_name" "$artifact_dir/.config" > "$artifact_dir/SHA256SUMS"
 
-    # Promote links atomically. Never delete the previous pointer before
-    # the replacement symlink has been created successfully.
+    # Prepare all pointer changes before promotion. Promote current first;
+    # if updating previous then fails, roll current back to its old target.
     local previous_tmp="$ART/.previous.${BASHPID}"
     local current_tmp="$ART/.current.${BASHPID}"
-    # Prepare every new pointer before changing either public pointer. In
-    # particular, a failure creating current_tmp must not advance previous.
+    local old_current_tmp="$ART/.current-rollback.${BASHPID}"
+    local had_current=0
     ln -s "$artifact_dir" "$current_tmp" ||
         die "No se pudo preparar el enlace current."
     if [[ -L "$ART/current" ]]; then
+        had_current=1
+        ln -s "$(readlink "$ART/current")" "$old_current_tmp" ||
+            { rm -f -- "$current_tmp"; die "No se pudo preparar el rollback de current."; }
         ln -s "$(readlink "$ART/current")" "$previous_tmp" ||
-            die "No se pudo preparar el enlace previous."
+            { rm -f -- "$current_tmp" "$old_current_tmp"; die "No se pudo preparar el enlace previous."; }
     elif [[ -e "$ART/current" ]]; then
         rm -f -- "$current_tmp"
         die "ART/current existe y no es un enlace simbólico; no se sobrescribirá."
     fi
-    if [[ -L "$ART/current" ]]; then
-        mv -Tf "$previous_tmp" "$ART/previous" ||
-            die "No se pudo promover el artefacto anterior a previous."
-    fi
+
     mv -Tf "$current_tmp" "$ART/current" ||
-        die "No se pudo promover el nuevo artefacto a current."
+        { rm -f -- "$current_tmp" "$previous_tmp" "$old_current_tmp"; die "No se pudo promover el nuevo artefacto a current."; }
+
+    if (( had_current == 1 )); then
+        if ! mv -Tf "$previous_tmp" "$ART/previous"; then
+            if mv -Tf "$old_current_tmp" "$ART/current"; then
+                rm -f -- "$previous_tmp"
+                die "No se pudo actualizar previous; current se ha restaurado al artefacto anterior."
+            else
+                echo "CRÍTICO: falló la actualización de previous y también el rollback de current." >&2
+                die "Revisa manualmente los enlaces current y previous en $ART."
+            fi
+        fi
+    fi
+    rm -f -- "$old_current_tmp"
     echo "BUILD COMPLETADO: artefacto archivado; no instalado ni flasheado."
     printf 'Artefacto: %s\n' "$artifact_dir/$artifact_name"
     cat "$artifact_dir/manifest.txt"
