@@ -199,16 +199,21 @@ build_profile() {
     # the replacement symlink has been created successfully.
     local previous_tmp="$ART/.previous.${BASHPID}"
     local current_tmp="$ART/.current.${BASHPID}"
+    # Prepare every new pointer before changing either public pointer. In
+    # particular, a failure creating current_tmp must not advance previous.
+    ln -s "$artifact_dir" "$current_tmp" ||
+        die "No se pudo preparar el enlace current."
     if [[ -L "$ART/current" ]]; then
         ln -s "$(readlink "$ART/current")" "$previous_tmp" ||
             die "No se pudo preparar el enlace previous."
-        mv -Tf "$previous_tmp" "$ART/previous" ||
-            die "No se pudo promover el artefacto anterior a previous."
     elif [[ -e "$ART/current" ]]; then
+        rm -f -- "$current_tmp"
         die "ART/current existe y no es un enlace simbólico; no se sobrescribirá."
     fi
-    ln -s "$artifact_dir" "$current_tmp" ||
-        die "No se pudo preparar el enlace current."
+    if [[ -L "$ART/current" ]]; then
+        mv -Tf "$previous_tmp" "$ART/previous" ||
+            die "No se pudo promover el artefacto anterior a previous."
+    fi
     mv -Tf "$current_tmp" "$ART/current" ||
         die "No se pudo promover el nuevo artefacto a current."
     echo "BUILD COMPLETADO: artefacto archivado; no instalado ni flasheado."
