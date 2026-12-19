@@ -113,7 +113,7 @@ No se sobrescriben backups anteriores. Se aplicará retención solo cuando esté
 ## Seguridad de ejecución
 
 - Plataforma limitada a esta Ender 3 V2 con BIGTREETECH CB1, Debian Trixie ARM64 y Manta STM32G0B1.
-- Rechazar ejecución durante una impresión activa.
+- Rechazar ejecución durante una impresión activa o pausada; exigir respuesta válida de Moonraker, Klipper en `ready` y `print_stats.state` en `standby`, `complete` o `cancelled`. Esta comprobación ya está incorporada en `update_system.sh`.
 - Rechazar repositorios Git con cambios no respaldados o, alternativamente, registrar y respaldar explícitamente esos cambios.
 - No continuar si Klipper, Moonraker o las MCU están en estado inesperado.
 - No ejecutar `make clean` como parte del flujo.
