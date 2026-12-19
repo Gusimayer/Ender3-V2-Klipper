@@ -80,7 +80,7 @@ check_source() {
 ensure_worktree() {
     local commit existing
     commit="$(git -C "$KLIPPER_DIR" rev-parse HEAD)"
-    if [[ -d "$WT/.git" ]]; then
+    if [[ -e "$WT/.git" ]]; then
         existing="$(git -C "$WT" rev-parse HEAD)"
         [[ "$existing" == "$commit" ]] ||
             die "El worktree usa otro commit ($existing); origen actual $commit. No se actualizará automáticamente."
