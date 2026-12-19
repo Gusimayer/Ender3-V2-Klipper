@@ -114,8 +114,13 @@ check_platform() {
 }
 
 check_health() {
-    local audit available_kb service state info stats
-    for cmd in apt-get dpkg timeout curl python3 systemctl sha256sum git make; do
+    local require_build_tools="${1:-1}"
+    local audit available_kb service state info stats cmd
+    local -a required_commands=(apt-get dpkg timeout curl python3 systemctl sha256sum)
+    if [[ "$require_build_tools" == 1 ]]; then
+        required_commands+=(git make)
+    fi
+    for cmd in "${required_commands[@]}"; do
         command -v "$cmd" >/dev/null || die "Falta el comando requerido: $cmd"
     done
     audit="$(dpkg --audit 2>&1)" || die "dpkg --audit falló: $audit"
@@ -279,7 +284,7 @@ install_cb1_phase() {
 run_check() {
     section "COMPROBACIÓN SIN CAMBIOS"
     check_platform
-    check_health
+    check_health 0
     local candidate_output package
     local -a candidates=() eligible=()
     candidate_output="$(collect_upgrade_candidates)"
@@ -295,13 +300,17 @@ run_check() {
 }
 
 run_update() {
-    check_platform
-    check_health
-    [[ -x "$FIRMWARE_MANAGER" || -f "$FIRMWARE_MANAGER" ]] || die "Falta firmware_manager.sh."
-    [[ -f "$MANTA_PREPARE" ]] || die "Falta prepare_manta_sd.sh."
-    [[ -f "$CB1_INSTALLER" ]] || die "Falta install_cb1_mcu.sh."
     local phase
     phase="$(get_state)"
+    check_platform
+    if [[ "$phase" == COMPLETE ]]; then
+        check_health 0
+    else
+        check_health 1
+        [[ -x "$FIRMWARE_MANAGER" || -f "$FIRMWARE_MANAGER" ]] || die "Falta firmware_manager.sh."
+        [[ -f "$MANTA_PREPARE" ]] || die "Falta prepare_manta_sd.sh."
+        [[ -f "$CB1_INSTALLER" ]] || die "Falta install_cb1_mcu.sh."
+    fi
     case "$phase" in
         START)
             section "FASE APT Y BACKUP"
