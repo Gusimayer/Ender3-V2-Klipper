@@ -127,8 +127,9 @@ cp "$MANIFEST" "$MANIFEST_COPY"
 chmod 600 "$MANIFEST_COPY"
 
 mapfile -t PATHS < "$PATHS_FILE"
+TAR_ROOT="${ROOT_PREFIX:-/}"
 tar --create --gzip --file="$PARTIAL" --numeric-owner --acls --xattrs \
-    --warning=no-file-changed -C "$ROOT_PREFIX" "${PATHS[@]}" \
+    --warning=no-file-changed -C "$TAR_ROOT" "${PATHS[@]}" \
     -C "$DEST_DIR" "$(basename "$MANIFEST_COPY")" ||
     fail "tar no pudo completar el backup."
 
