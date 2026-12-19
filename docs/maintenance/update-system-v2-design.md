@@ -2,7 +2,7 @@
 
 ## Estado
 
-Diseño en revisión. Esta especificación no autoriza ni ejecuta actualizaciones, compilaciones, flasheos ni reinicios. La implementación deberá superar pruebas estáticas y simulaciones antes de usarse en la impresora.
+Implementación candidata en revisión en la rama `maintenance/update-system-v2`. Esta especificación no autoriza ni ejecuta actualizaciones, compilaciones, flasheos ni reinicios en la impresora. Las pruebas CI son simulaciones aisladas y no sustituyen una validación controlada en hardware.
 
 Rama de trabajo: `maintenance/update-system-v2`.
 
@@ -96,7 +96,9 @@ Se ha añadido `scripts/backup_full.sh` como backup privilegiado previo a APT. I
 5. Configuración de red y sistema necesaria para reconstruir servicios, evitando publicar secretos.
 6. Información de versiones, paquetes, kernel, DTB y dispositivos MCU.
 
-Cada archivo de backup debe tener manifiesto, tamaño y SHA256. El archivo comprimido se verifica con `gzip -t` y `tar -tzf`. El script debe fallar si un archivo obligatorio no se puede leer o archivar. No debe afirmar que existe recuperación integral hasta que haya una prueba de restauración documentada.
+Cada archivo de backup debe tener manifiesto, tamaño y SHA256. El archivo comprimido se verifica con `gzip -t` y `tar -tzf`; se genera un manifiesto con inventario de paquetes, kernel, rutas incluidas, hash del ejecutable MCU y estado Git de repositorios seleccionados. Los archivos y el directorio final quedan restringidos (0600/0700). El script falla si falta una ruta obligatoria o si la creación/verificación del archivo no termina correctamente.
+
+La prueba automatizada `tests/backup-archive.sh` crea un sistema de archivos ficticio en un directorio temporal, genera el backup, valida checksum, permisos y estructura, extrae el TAR.GZ y compara varios archivos recuperados con sus originales. También comprueba que la ausencia del ejecutable obligatorio impide producir un archivo de backup. Esto valida el archivo y una recuperación selectiva desde un fixture; **no** es una restauración completa del sistema real.
 
 No se sobrescriben backups anteriores. Se aplicará retención solo cuando esté definida y nunca borrará la única copia válida.
 
@@ -135,6 +137,18 @@ La verificación debe distinguir entre:
 - Validación funcional de sensores, BLTouch, movimiento e impresión.
 
 El script puede comprobar automáticamente los estados de software y comunicación disponibles. No debe afirmar que el movimiento o una impresión están validados si el usuario no los ha probado.
+
+## Alcance real y límites del backup
+
+`backup_full.sh` es un archivo de recuperación de archivos y configuración, no una imagen completa del almacenamiento. Incluye como rutas obligatorias `printer_data`, el repositorio `klipper`, `/usr/local/bin/klipper_mcu`, la unidad `klipper-mcu.service` y archivos básicos de sistema (`os-release`, `fstab`, `hostname`, `hosts`). Añade cuando existen los directorios de aplicaciones seleccionados (Moonraker, Mainsail, Crowsnest, KlipperScreen y complementos), `/etc/systemd/system`, configuración de red, udev, defaults, Armbian y `/boot`.
+
+El manifiesto registra el inventario de paquetes y versiones, pero no almacena los paquetes .deb ni una imagen de las particiones. Tampoco garantiza recuperar particiones, tabla de particiones, bootloader/U-Boot, firmware del almacenamiento, estado de hardware o cualquier ruta no incluida. Los contenidos que no estén presentes en la lista de rutas no se respaldan. La restauración de archivos de sistema requiere procedimiento manual y puede requerir reinstalar paquetes o reconstruir el medio de arranque.
+
+Los backups pueden contener credenciales Wi-Fi, tokens y secretos de configuración. Deben mantenerse privados y no adjuntarse a incidencias públicas. La prueba CI confirma extracción y comparación de ficheros seleccionados en un fixture, no una recuperación bare-metal ni una restauración real del CB1.
+
+## Estado de validación automatizada
+
+En CI #44 (commit `c38a8f4`) pasó la validación de sintaxis Bash, smoke tests, pruebas transaccionales simuladas del instalador CB1, staging Manta, gestor de perfiles con compilador simulado, orquestador con dependencias simuladas, prueba de backup/extracción desde fixture y ShellCheck. Las pruebas no compilan firmware real ni operan servicios o MCU físicos. El CI no valida compatibilidad eléctrica, flasheo, instalación real del ejecutable CB1 ni impresión.
 
 ## Criterios para considerar v2 lista
 
