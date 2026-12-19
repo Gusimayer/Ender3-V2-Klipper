@@ -219,7 +219,7 @@ set_state() {
     mkdir -p "$STATE_DIR"
     chmod 700 "$FIRMWARE_ROOT" "$STATE_DIR"
     tmp="$(mktemp "$STATE_DIR/.phase.XXXXXX")" || die "No se pudo crear el estado temporal."
-    if ! printf '%s\\n' "$next" > "$tmp"; then
+    if ! printf '%s\n' "$next" > "$tmp"; then
         rm -f -- "$tmp"
         die "No se pudo escribir el estado temporal."
     fi
