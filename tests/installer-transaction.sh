@@ -59,7 +59,7 @@ init_case() {
 }
 run_installer() {
   local dir="$1" fail_service="${2:-}"
-  printf 'INSTALAR CB1 MCU\n' | env PATH="$MOCK:$PATH" \
+  printf 'INSTALAR CB1 MCU\n' | sudo env PATH="$MOCK:$PATH" \
     MOCK_STATE_DIR="$dir/state" KLIPPER_MCU_BIN="$dir/klipper_mcu" \
     FAIL_START_SERVICE="$fail_service" \
     bash "$ROOT/scripts/install_cb1_mcu.sh" "$dir/new-artifact"
