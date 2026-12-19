@@ -177,7 +177,11 @@ build_profile() {
     stamp="$(date '+%Y%m%d-%H%M%S')"
     artifact_dir="$ART/$stamp-$version"
     mkdir -p "$artifact_dir"
-    install -m 600 "$out_file" "$artifact_dir/$artifact_name"
+    if [[ "$profile" == cb1 ]]; then
+        install -m 700 "$out_file" "$artifact_dir/$artifact_name"
+    else
+        install -m 600 "$out_file" "$artifact_dir/$artifact_name"
+    fi
     install -m 600 "$CONFIG" "$artifact_dir/.config"
     {
         printf 'profile=%s\n' "$profile"
