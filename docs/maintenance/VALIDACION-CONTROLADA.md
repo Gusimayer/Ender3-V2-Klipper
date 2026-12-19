@@ -121,7 +121,7 @@ Solo después de validar por separado las fases anteriores se podrá valorar el 
 bash scripts/update_system.sh --update
 ```
 
-El flujo realiza backup, actualización APT selectiva, compilación/preparación Manta, pausa para flasheo manual y, tras una segunda ejecución y confirmación, instala el ejecutable MCU Linux CB1.
+En la primera ejecución, el flujo comprueba como root que `SCHED_FIFO` funciona a la prioridad usada por Klipper y restaura la política anterior. Si la prueba falla, se detiene antes del backup, APT o firmware. Si pasa, realiza el backup, la actualización APT selectiva y la compilación/preparación Manta; se pausa para el flasheo manual. Tras una segunda ejecución y confirmación, instala el ejecutable MCU Linux CB1. El instalador repite la prueba de planificación justo antes de detener los servicios.
 
 Antes de autorizarlo, revisar la lista exacta de paquetes APT elegibles y las exclusiones. No asumir que `--update` es una operación de solo lectura.
 
