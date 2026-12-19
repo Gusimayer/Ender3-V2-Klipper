@@ -2,9 +2,7 @@
 
 Documentación técnica, procedimientos reproducibles y herramientas de mantenimiento para una Ender 3 V2 equipada con BIGTREETECH Manta E3EZ y CB1.
 
-El proyecto recoge la instalación del sistema operativo, la configuración de Klipper, la migración desde una instalación anterior y el desarrollo de herramientas seguras de actualización.
-
-> **Estado del proyecto:** migración de Bookworm a la imagen oficial BIGTREETECH CB1 Debian 13 Trixie completada. Klipper carga la configuración restaurada y establece comunicación con la Manta E3EZ y la MCU Linux del CB1. La validación funcional completa de la impresora está todavía en curso.
+> **Estado del proyecto (19-12-2026):** migración a Debian 13 Trixie completada. Klipper host actualizado a v0.14.0-17 y conectado a ambas MCU, que conservan sus firmware anteriores. Moonraker, KlipperScreen y Crowsnest actualizados y verificados. Despliegue de Mainsail 2.19.0 pendiente de confirmar. La validación funcional de movimiento, BLTouch y primera impresión supervisada sigue pendiente.
 
 ## Hardware documentado
 
@@ -19,40 +17,36 @@ El proyecto recoge la instalación del sistema operativo, la configuración de K
 ## Sistema operativo actual
 
 - Imagen: BIGTREETECH CB1 Debian 13 Klipper, release V3.1.0.
-- Imagen utilizada: `CB1_Debian13_Klipper_kernel7.0_20260430.img.xz`.
 - Debian: 13.4 (Trixie).
 - Kernel: `7.0.2-vendor-sunxi64`.
 - Arquitectura: ARM64 (`aarch64`).
 - Almacenamiento: microSD de 16 GB nominales.
 - Red: Wi-Fi; acceso de administración por SSH y Mainsail.
-- Hostname observado en el primer arranque: `bigtreetech-cb1`.
 
 No se publican credenciales, direcciones privadas, claves SSH ni copias completas de la configuración personal.
 
-## Estado de la migración
+## Estado de componentes
 
-### Completado
+| Componente | Revisión observada | Validación |
+|---|---|---|
+| Klipper host | `v0.14.0-17-g9ef7a5b0` | API de Moonraker `ready` |
+| MCU Manta STM32G0B1 | `v0.13.0-628-g373f200ca` | Comunicación activa; no flasheada |
+| MCU Linux CB1 | `v0.13.0-636-g293e1e9d` | Comunicación activa; no flasheada |
+| Moonraker | `v0.11.0-11-g73e8d797` | Servicio activo, Klippy conectado |
+| KlipperScreen | `v0.4.8-60-gc198419f` | Servicio activo; pantalla comprobada |
+| Crowsnest | `v5.0.12-3-g13d772b1` | Servicio activo |
+| Mainsail | 2.19.0 | ZIP verificado; despliegue aún por confirmar |
 
-- [x] Backup de la instalación anterior Debian 12 Bookworm.
-- [x] Verificación de integridad del archivo comprimido de backup.
-- [x] Escritura y verificación de la imagen oficial BTT Debian 13 Klipper.
-- [x] Primer arranque de CB1 y acceso SSH.
-- [x] Reconocimiento USB de la Manta E3EZ (STM32G0B1).
-- [x] Restauración de `printer.cfg`, `macros.cfg` y `adxl.cfg`.
-- [x] Conservación de la configuración nueva de Moonraker y sus gestores de actualización.
-- [x] Verificación de los enlaces simbólicos de Mainsail, Timelapse y Print Area Bed Mesh.
-- [x] Klipper carga la configuración y comunica con las MCU `mcu` y `CB1`.
-- [x] Crowsnest inicia ustreamer usando `/dev/video0` a 640×480 y 15 FPS.
+## Validación pendiente
 
-### Pendiente de validar
-
-- [ ] Estado Ready estable en Mainsail.
-- [ ] Pruebas controladas de movimiento, homing y BLTouch.
+- [ ] Confirmar Mainsail 2.19.0 desplegado en la interfaz.
+- [ ] Comprobar temperaturas y estado del BLTouch.
+- [ ] Pruebas controladas de homing y movimiento.
 - [ ] Confirmar conexión física y funcionamiento del ADXL345 antes de pruebas de resonancia.
-- [ ] Confirmar visualización de la cámara desde Mainsail y formatos/FPS soportados.
+- [ ] Confirmar visualización de la cámara desde Mainsail.
 - [ ] Revisar macros heredadas que puedan referirse a comandos externos no definidos localmente.
-- [ ] Prueba de impresión supervisada.
-- [ ] Diseñar, probar y documentar el script de actualización automática.
+- [ ] Realizar una impresión supervisada.
+- [ ] Diseñar y validar el actualizador del sistema; no se ha aplicado actualización APT masiva.
 
 ## Estructura documental
 
@@ -72,7 +66,7 @@ No se publican credenciales, direcciones privadas, claves SSH ni copias completa
 1. Crear y verificar una copia de seguridad antes de modificar el sistema o las configuraciones.
 2. No flashear la Manta si el firmware existente comunica correctamente y no existe una necesidad demostrada.
 3. No restaurar binarios o perfiles de compilación de la MCU Linux del CB1 como si fueran firmware de la Manta.
-4. No activar configuraciones de hardware que no esté instalado físicamente. El antiguo `eddy.cfg` se considera residual y permanece excluido.
+4. No activar configuraciones de hardware que no esté instalado físicamente. El antiguo `eddy.cfg` permanece excluido.
 5. Inspeccionar los archivos existentes antes de sobrescribirlos.
 6. Registrar por separado lo comprobado, lo inferido y lo pendiente de probar.
 7. No publicar secretos, credenciales, tokens ni datos privados de la red.
