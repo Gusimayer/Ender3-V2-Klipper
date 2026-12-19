@@ -106,9 +106,11 @@ systemctl stop "$SERVICE_MCU" || die "No se pudo detener klipper-mcu."
 cp -a "$BIN" "$BACKUP" || die "No se pudo guardar el binario anterior."
 [[ "$(sha256sum "$BACKUP" | awk '{print $1}')" == "$OLD_HASH" ]] ||
     die "El backup del binario anterior no coincide."
+# Mark replacement as pending before mv, so a signal in the tiny window around
+# the atomic rename still triggers restoration from the verified backup.
+BIN_REPLACED=1
 mv -fT "$TMP" "$BIN" || die "No se pudo sustituir klipper_mcu atómicamente."
 TMP=""
-BIN_REPLACED=1
 [[ "$(sha256sum "$BIN" | awk '{print $1}')" == "$NEW_HASH" ]] ||
     die "El ejecutable instalado no coincide con el artefacto."
 
