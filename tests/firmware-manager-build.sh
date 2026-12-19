@@ -123,6 +123,35 @@ run_build manta >"$TMP/promotion-failure.log" 2>&1 || rc=$?
 grep -q 'No se pudo preparar el enlace current' "$TMP/promotion-failure.log"
 rm -f "$TMP/mock-bin/ln"
 
+# A failed current promotion must leave both public pointers untouched.
+CURRENT_BEFORE_MV_FAILURE="$(readlink -f "$MANTA_CURRENT")"
+PREVIOUS_BEFORE_MV_FAILURE="$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/previous")"
+cat > "$TMP/mock-bin/mv" <<'MOCK_MV'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ "${1:-}" == -Tf && "${3:-}" == "$FIRMWARE_ROOT/artifacts/manta/${FAIL_PROMOTION_TARGET:-}" ]]; then
+  echo "injected ${FAIL_PROMOTION_TARGET} promotion failure" >&2
+  exit 76
+fi
+exec /usr/bin/mv "$@"
+MOCK_MV
+chmod +x "$TMP/mock-bin/mv"
+rc=0
+FAIL_PROMOTION_TARGET=current run_build manta >"$TMP/current-mv-failure.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+[[ "$(readlink -f "$MANTA_CURRENT")" == "$CURRENT_BEFORE_MV_FAILURE" ]]
+[[ "$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/previous")" == "$PREVIOUS_BEFORE_MV_FAILURE" ]]
+grep -q 'No se pudo promover el nuevo artefacto a current' "$TMP/current-mv-failure.log"
+
+# If previous promotion fails after current moves, current must be rolled back.
+rc=0
+FAIL_PROMOTION_TARGET=previous run_build manta >"$TMP/previous-mv-failure.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+[[ "$(readlink -f "$MANTA_CURRENT")" == "$CURRENT_BEFORE_MV_FAILURE" ]]
+[[ "$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/previous")" == "$PREVIOUS_BEFORE_MV_FAILURE" ]]
+grep -q 'current se ha restaurado' "$TMP/previous-mv-failure.log"
+rm -f "$TMP/mock-bin/mv"
+
 cmp -s "$KLIPPER_DIR/.config" <(printf 'live config sentinel\n')
 cmp -s "$TMP/live-out/sentinel" <(printf 'live output sentinel\n')
 [[ "$(git -C "$KLIPPER_DIR" status --porcelain)" == "" ]]
