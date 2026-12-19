@@ -100,6 +100,27 @@ NEW_MANTA="$(readlink -f "$MANTA_CURRENT")"
     sha256sum --check --status SHA256SUMS
 )
 
+# Inject failure while preparing the new current link. The existing current
+# pointer must remain usable and still reference the last successful artifact.
+cat > "$TMP/mock-bin/ln" <<'MOCK_LN'
+#!/usr/bin/env bash
+for arg in "$@"; do
+  if [[ "$arg" == "$FIRMWARE_ROOT/artifacts/manta/.current."* ]]; then
+    echo "injected current-link preparation failure" >&2
+    exit 73
+  fi
+done
+exec /usr/bin/ln "$@"
+MOCK_LN
+chmod +x "$TMP/mock-bin/ln"
+rc=0
+run_build manta >"$TMP/promotion-failure.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+[[ "$(readlink -f "$MANTA_CURRENT")" == "$NEW_MANTA" ]]
+[[ -L "$FIRMWARE_ROOT/artifacts/manta/previous" ]]
+grep -q 'No se pudo preparar el enlace current' "$TMP/promotion-failure.log"
+rm -f "$TMP/mock-bin/ln"
+
 cmp -s "$KLIPPER_DIR/.config" <(printf 'live config sentinel\n')
 cmp -s "$TMP/live-out/sentinel" <(printf 'live output sentinel\n')
 [[ "$(git -C "$KLIPPER_DIR" status --porcelain)" == "" ]]
