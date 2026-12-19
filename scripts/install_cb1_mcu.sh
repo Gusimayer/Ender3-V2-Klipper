@@ -22,6 +22,31 @@ RECOVERY_RUNNING=0
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
+check_realtime_scheduler() {
+    local output
+    output="$(python3 -c '
+import os
+import sys
+
+policy = os.sched_getscheduler(0)
+parameters = os.sched_getparam(0)
+try:
+    os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(1))
+except OSError as exc:
+    print(f"SCHED_FIFO rechazado: errno={exc.errno}: {exc.strerror}", file=sys.stderr)
+    sys.exit(1)
+
+try:
+    os.sched_setscheduler(0, policy, parameters)
+except OSError as exc:
+    print(f"No se pudo restaurar la política original: errno={exc.errno}: {exc.strerror}", file=sys.stderr)
+    sys.exit(2)
+
+print("SCHED_FIFO disponible; política original restaurada.")
+' 2>&1)" || die "El kernel/entorno no permite SCHED_FIFO. No se ha detenido ningún servicio ni modificado el ejecutable. Detalle: $output"
+    printf '%s\n' "$output"
+}
+
 recover_on_exit() {
     local rc=$?
     trap - EXIT INT TERM
@@ -81,10 +106,12 @@ trap 'exit 143' TERM
 [[ $# -eq 1 ]] || die "Uso: sudo $0 /ruta/al/klipper-mcu-cb1"
 SRC="$(readlink -f -- "$1")"
 [[ -f "$SRC" && -s "$SRC" && -x "$SRC" ]] || die "El artefacto no existe, está vacío o no es ejecutable."
-[[ -x "$BIN" ]] || die "No existe el ejecutable actual $BIN."
+[[ -f "$BIN" && ! -L "$BIN" && -x "$BIN" ]] || die "El ejecutable actual no existe, no es un archivo regular o no es ejecutable: $BIN."
 for cmd in systemctl sha256sum curl python3 file ldd; do
     command -v "$cmd" >/dev/null || die "$cmd no disponible."
 done
+
+check_realtime_scheduler
 
 systemctl is-active --quiet "$SERVICE_MCU" || die "$SERVICE_MCU no está activo."
 systemctl is-active --quiet "$SERVICE_HOST" || die "$SERVICE_HOST no está activo."
@@ -150,6 +177,11 @@ INFO="$(curl --fail --silent --show-error --max-time 8 "$MOONRAKER/printer/info"
     die "Moonraker no pudo consultar Klipper tras la instalación."
 STATE="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("result",{}).get("state",""))' <<< "$INFO")"
 [[ "$STATE" == ready ]] || die "Klipper no está ready tras la instalación (estado: $STATE)."
+PRINT="$(curl --fail --silent --show-error --max-time 8 "$MOONRAKER/printer/objects/query?print_stats=state")" ||
+    die "No se pudo comprobar el estado de impresión tras la instalación."
+PSTATE="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("result",{}).get("status",{}).get("print_stats",{}).get("state",""))' <<< "$PRINT")"
+[[ "$PSTATE" == standby || "$PSTATE" == complete || "$PSTATE" == cancelled ]] ||
+    die "El estado de impresión tras la instalación no es inequívocamente inactivo (print_stats=$PSTATE)."
 
 SERVICES_TOUCHED=0
 BIN_REPLACED=0
