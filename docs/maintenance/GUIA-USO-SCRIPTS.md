@@ -162,7 +162,19 @@ Solicita la contraseña de sudo. El archivo se guarda en:
 ~/backups/ender3-v2/
 ```
 
-El archivo contiene configuraciones que pueden incluir credenciales o datos privados. Está creado con permisos restringidos; no lo publiques ni lo adjuntes a incidencias públicas. El script comprueba el archivo comprimido y genera SHA256. Esta verificación demuestra integridad del archivo, no que se haya probado una restauración completa.
+El archivo contiene configuraciones que pueden incluir credenciales o datos privados. Está creado con permisos restringidos; no lo publiques ni lo adjuntes a incidencias públicas. El script comprueba el archivo comprimido y genera SHA256. El backup incluye obligatoriamente:
+
+- `~/printer_data` y `~/klipper`.
+- `/usr/local/bin/klipper_mcu` y la unidad `/etc/systemd/system/klipper-mcu.service`.
+- Archivos básicos del sistema: `/etc/os-release`, `/etc/fstab`, `/etc/hostname` y `/etc/hosts`.
+
+Cuando existen, añade repositorios y configuración de Moonraker, Mainsail, Crowsnest, KlipperScreen y complementos, unidades systemd, configuración de NetworkManager/netplan, udev, defaults, Armbian y `/boot`. El manifiesto registra el inventario de paquetes y versiones, el kernel, las rutas incluidas, el hash del ejecutable MCU y el estado Git de algunos repositorios.
+
+**Límites importantes:** el manifiesto registra los paquetes instalados, pero no guarda sus paquetes .deb. El archivo no es una imagen completa de la microSD ni una copia de las particiones, tabla de particiones o bootloader/U-Boot. Tampoco garantiza recuperar rutas que no estén en su lista de inclusión. La recuperación de servicios y archivos de sistema puede exigir reinstalar paquetes y reconstruir manualmente el arranque.
+
+El CI prueba el checksum, los permisos, la estructura, la extracción del archivo y la comparación de varios ficheros de un sistema ficticio. También comprueba que el script rechaza un backup si falta el ejecutable MCU obligatorio. **No se ha probado una restauración completa del CB1 real ni una recuperación bare-metal.**
+
+El archivo y sus rutas pueden contener credenciales Wi-Fi, tokens y otros secretos. Conserva el backup en un lugar privado y no lo publiques ni lo adjuntes a incidencias públicas.
 
 No confundas este backup con una imagen completa de la microSD.
 
@@ -253,6 +265,12 @@ La implementación candidata de `update_system.sh --update` ya coordina APT, pre
 - Si aparece un error, un estado distinto del esperado o una pregunta que no se entiende, responde cancelando y conserva el mensaje completo para revisarlo.
 - Ningún script de este conjunto debe reiniciar automáticamente el CB1.
 
-## 9. Antes de declarar una versión lista
+## 9. Estado de las pruebas automatizadas
+
+El CI #44 de esta rama ha terminado correctamente. Incluye comprobaciones de sintaxis y ShellCheck, pruebas de CLI, simulación de instalación/rollback CB1, staging Manta, gestor de perfiles con compilador simulado, reanudación e idempotencia del orquestador y prueba de backup/extracción desde un sistema de archivos ficticio.
+
+Estas pruebas no compilan firmware real, no flashean la Manta, no sustituyen el ejecutable CB1 real, no prueban recuperación ante pérdida de energía y no validan una impresión. Un CI verde no significa que el actualizador esté listo para producción.
+
+## 10. Antes de declarar una versión lista
 
 La publicación estable requiere completar la integración del flujo `--update`, validar el comportamiento real de las rutas de compilación, probar las rutas de error y recuperación, revisar los cambios APT y conseguir CI verde. También debe actualizarse esta guía para que las instrucciones de ejecución correspondan exactamente al comportamiento final del script.
