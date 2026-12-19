@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# End-to-end phase tests for update_system.sh using isolated command/script mocks.
+# Runs only in non-root CI; never invokes real APT, systemd, Moonraker or hardware.
+set -Eeuo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf -- "$TMP"' EXIT
+
+SCENARIO="$TMP/success"
+mkdir -p "$SCENARIO/home" "$SCENARIO/mock-bin" "$SCENARIO/serial" "$SCENARIO/firmware-root/profiles/manta-stm32g0b1" "$SCENARIO/firmware-root/profiles/cb1-linux"
+printf 'ID=bigtreetech-cb1\nPRETTY_NAME="BIGTREETECH CB1"\nVERSION_CODENAME=trixie\n' > "$SCENARIO/os-release"
+: > "$SCENARIO/firmware-root/profiles/manta-stm32g0b1/.config"
+: > "$SCENARIO/firmware-root/profiles/cb1-linux/.config"
+touch "$SCENARIO/serial/usb-Klipper_stm32g0b1xx-test"
+ln -s "$SCENARIO/serial/usb-Klipper_stm32g0b1xx-test" "$SCENARIO/serial/usb-Klipper_stm32g0b1xx-test-link"
+export TEST_LOG="$SCENARIO/actions.log"
+
+cat > "$SCENARIO/mock-bin/dpkg" <<'MOCK'
+#!/usr/bin/env bash
+case "$1" in
+  --print-architecture) echo arm64 ;;
+  --audit) exit 0 ;;
+  *) echo "unexpected dpkg args: $*" >&2; exit 2 ;;
+esac
+MOCK
+cat > "$SCENARIO/mock-bin/df" <<'MOCK'
+#!/usr/bin/env bash
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/root 4000000 1000000 3000000 25%% /\n'
+MOCK
+cat > "$SCENARIO/mock-bin/systemctl" <<'MOCK'
+#!/usr/bin/env bash
+[[ "$1" == is-active ]] || exit 2
+echo active
+MOCK
+cat > "$SCENARIO/mock-bin/curl" <<'MOCK'
+#!/usr/bin/env bash
+url="${!#}"
+case "$url" in
+  */printer/info) printf '{"result":{"state":"ready"}}\n' ;;
+  *print_stats=state*) printf '{"result":{"status":{"print_stats":{"state":"standby"}}}}\n' ;;
+  *) echo "unexpected curl URL: $url" >&2; exit 2 ;;
+esac
+MOCK
+cat > "$SCENARIO/mock-bin/apt-get" <<'MOCK'
+#!/usr/bin/env bash
+printf 'APT %s\n' "$*" >> "$TEST_LOG"
+case "$*" in
+  update) exit 0 ;;
+  '-s upgrade')
+    printf 'Inst curl [1.0] (2.0 repo)\n'
+    printf 'Inst armbian-firmware [1.0] (2.0 repo)\n'
+    ;;
+  '-s --only-upgrade install '*)
+    printf 'Inst curl [1.0] (2.0 repo)\n'
+    ;;
+  '--only-upgrade install '*)
+    exit 0
+    ;;
+  *) echo "unexpected apt-get args: $*" >&2; exit 2 ;;
+esac
+MOCK
+cat > "$SCENARIO/mock-bin/sudo" <<'MOCK'
+#!/usr/bin/env bash
+if [[ "$1" == -v ]]; then exit 0; fi
+exec "$@"
+MOCK
+cat > "$SCENARIO/mock-bin/make" <<'MOCK'
+#!/usr/bin/env bash
+exit 0
+MOCK
+chmod +x "$SCENARIO/mock-bin/"*
+
+cat > "$SCENARIO/backup.sh" <<'MOCK'
+#!/usr/bin/env bash
+printf 'BACKUP\n' >> "$TEST_LOG"
+[[ "${MOCK_BACKUP_FAIL:-0}" != 1 ]]
+MOCK
+cat > "$SCENARIO/firmware-manager.sh" <<'MOCK'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+printf 'FIRMWARE_MANAGER %s\n' "$*" >> "$TEST_LOG"
+[[ "${MOCK_MANAGER_FAIL:-}" != "${2:-}" ]] || exit 17
+if [[ "$1" == --build ]]; then
+  profile="$2"
+  if [[ "$profile" == manta ]]; then
+    dir="$FIRMWARE_ROOT/artifacts/manta/build"
+    mkdir -p "$dir"
+    printf 'fake manta firmware\n' > "$dir/klipper-manta-stm32g0b1.bin"
+    mkdir -p "$FIRMWARE_ROOT/artifacts/manta"
+    ln -sfn "$dir" "$FIRMWARE_ROOT/artifacts/manta/current"
+  else
+    dir="$FIRMWARE_ROOT/artifacts/cb1/build"
+    mkdir -p "$dir"
+    printf 'fake cb1 executable\n' > "$dir/klipper-mcu-cb1"
+    chmod 700 "$dir/klipper-mcu-cb1"
+    mkdir -p "$FIRMWARE_ROOT/artifacts/cb1"
+    ln -sfn "$dir" "$FIRMWARE_ROOT/artifacts/cb1/current"
+  fi
+fi
+MOCK
+cat > "$SCENARIO/prepare-manta.sh" <<'MOCK'
+#!/usr/bin/env bash
+printf 'PREPARE_MANTA %s\n' "$1" >> "$TEST_LOG"
+[[ -s "$1" ]]
+MOCK
+cat > "$SCENARIO/install-cb1.sh" <<'MOCK'
+#!/usr/bin/env bash
+printf 'INSTALL_CB1 %s\n' "$1" >> "$TEST_LOG"
+[[ -x "$1" ]]
+MOCK
+chmod +x "$SCENARIO/"*.sh
+
+export CI=true
+export UPDATE_SYSTEM_TEST_MODE=1
+export HOME="$SCENARIO/home"
+export FIRMWARE_ROOT="$SCENARIO/firmware-root"
+export PATH="$SCENARIO/mock-bin:$PATH"
+export UPDATE_SYSTEM_OS_RELEASE_FILE="$SCENARIO/os-release"
+export UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial"
+export UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh"
+export UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh"
+export UPDATE_SYSTEM_MANTA_PREPARE="$SCENARIO/prepare-manta.sh"
+export UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh"
+export UPDATE_SYSTEM_MOONRAKER="http://mock.invalid"
+
+# First invocation: backup, selective APT, Manta build and staging pause.
+printf 'ACTUALIZAR APT\n' | bash "$ROOT/scripts/update_system.sh" --update
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_WAITING_FOR_MANUAL_FLASH ]]
+grep -q '^BACKUP$' "$TEST_LOG"
+grep -q '^PREPARE_MANTA ' "$TEST_LOG"
+! grep -q '^INSTALL_CB1 ' "$TEST_LOG"
+! grep -q 'APT --only-upgrade install armbian-firmware' "$TEST_LOG"
+
+# Second invocation: Manta verification, then CB1 build/install and completion.
+printf 'MANTA FLASHEADA\n' | bash "$ROOT/scripts/update_system.sh" --update
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == COMPLETE ]]
+grep -q '^INSTALL_CB1 ' "$TEST_LOG"
+
+# A completed run is idempotent and does not invoke another installation.
+before="$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")"
+bash "$ROOT/scripts/update_system.sh" --update
+after="$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")"
+[[ "$before" == "$after" ]]
+
+# Backup failure must stop before APT and must not advance persistent state.
+FAIL_SCENARIO="$TMP/backup-failure"
+mkdir -p "$FAIL_SCENARIO"
+export FIRMWARE_ROOT="$FAIL_SCENARIO/firmware-root"
+export HOME="$FAIL_SCENARIO/home"
+mkdir -p "$HOME" "$FIRMWARE_ROOT/profiles/manta-stm32g0b1" "$FIRMWARE_ROOT/profiles/cb1-linux"
+export TEST_LOG="$FAIL_SCENARIO/actions.log"
+export MOCK_BACKUP_FAIL=1
+rc=0
+bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+[[ ! -e "$FIRMWARE_ROOT/update-state/phase" ]]
+grep -q '^BACKUP$' "$TEST_LOG"
+! grep -q '^APT update$' "$TEST_LOG"
+
+echo "PASS: update_system phase, resume, idempotency and backup-failure tests completed."
