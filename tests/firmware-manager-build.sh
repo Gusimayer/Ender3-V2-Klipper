@@ -18,7 +18,8 @@ git -C "$KLIPPER_DIR" init -q
 git -C "$KLIPPER_DIR" config user.name "CI Test"
 git -C "$KLIPPER_DIR" config user.email "ci@example.invalid"
 printf 'fixture source\n' > "$KLIPPER_DIR/README"
-git -C "$KLIPPER_DIR" add README
+# Track the sentinel config so the fixture repository starts clean.
+git -C "$KLIPPER_DIR" add README .config
 git -C "$KLIPPER_DIR" commit -qm "fixture source"
 COMMIT="$(git -C "$KLIPPER_DIR" rev-parse HEAD)"
 
