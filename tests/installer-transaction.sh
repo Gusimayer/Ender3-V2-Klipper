@@ -25,6 +25,7 @@ case "$action" in
     ;;
   start)
     service="$1"
+    [[ "$service" != "${FAIL_START_ALWAYS_SERVICE:-}" ]] || exit 1
     if [[ "$service" == "${FAIL_START_SERVICE:-}" && ! -e "$MOCK_STATE_DIR/fail-once" ]]; then
       : > "$MOCK_STATE_DIR/fail-once"
       exit 1
@@ -81,6 +82,7 @@ run_installer() {
   printf 'INSTALAR CB1 MCU\n' | sudo env PATH="$MOCK:$PATH" \
     MOCK_STATE_DIR="$dir/state" KLIPPER_MCU_BIN="$dir/klipper_mcu" \
     FAIL_START_SERVICE="$fail_service" FAIL_STOP_SERVICE="${FAIL_STOP_SERVICE:-}" \
+    FAIL_START_ALWAYS_SERVICE="${FAIL_START_ALWAYS_SERVICE:-}" \
     FAIL_BACKUP_COPY="${FAIL_BACKUP_COPY:-0}" FAIL_REPLACE_MV="${FAIL_REPLACE_MV:-0}" \
     bash "$ROOT/scripts/install_cb1_mcu.sh" "$dir/new-artifact"
 }
@@ -144,5 +146,15 @@ printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/replace-mv-failure/klipper_mcu"
 [[ "$(cat "$TMP/replace-mv-failure/state/services/klipper-mcu")" == active ]]
 grep -q 'Binario anterior restaurado' "$TMP/replace-mv-failure/output.log"
 echo "PASS: recovery after atomic executable replacement failure."
+
+# If a service cannot be restarted during recovery, report the degraded state.
+init_case "$TMP/recovery-service-start-failure"
+rc=0
+FAIL_REPLACE_MV=1 FAIL_START_ALWAYS_SERVICE=klipper-mcu \
+  run_installer "$TMP/recovery-service-start-failure" >"$TMP/recovery-service-start-failure/output.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+grep -q 'CRÍTICO: klipper-mcu no está activo tras la recuperación' "$TMP/recovery-service-start-failure/output.log"
+printf 'OLD-KLIPPER-MCU\\n' | cmp -s - "$TMP/recovery-service-start-failure/klipper_mcu"
+echo "PASS: recovery reports a service that remains inactive."
 
 echo "PASS: installer success and rollback simulations completed."
