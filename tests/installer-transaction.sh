@@ -51,6 +51,18 @@ cat > "$MOCK/ldd" <<'MOCK_LDD'
 #!/usr/bin/env bash
 echo "statically linked"
 MOCK_LDD
+cat > "$MOCK/python3" <<'MOCK_PYTHON'
+#!/usr/bin/env bash
+if [[ "${1:-}" == -c && "${2:-}" == *os.sched_setscheduler* ]]; then
+  if [[ "${FAIL_RT_SCHEDULER:-0}" == 1 ]]; then
+    echo "SCHED_FIFO rejected: Operation not permitted" >&2
+    exit 1
+  fi
+  echo "SCHED_FIFO available; original policy restored."
+  exit 0
+fi
+exec /usr/bin/python3 "$@"
+MOCK_PYTHON
 cat > "$MOCK/cp" <<'MOCK_CP'
 #!/usr/bin/env bash
 if [[ "${FAIL_BACKUP_COPY:-0}" == 1 && "${1:-}" == -a ]]; then
@@ -84,8 +96,20 @@ run_installer() {
     FAIL_START_SERVICE="$fail_service" FAIL_STOP_SERVICE="${FAIL_STOP_SERVICE:-}" \
     FAIL_START_ALWAYS_SERVICE="${FAIL_START_ALWAYS_SERVICE:-}" \
     FAIL_BACKUP_COPY="${FAIL_BACKUP_COPY:-0}" FAIL_REPLACE_MV="${FAIL_REPLACE_MV:-0}" \
+    FAIL_RT_SCHEDULER="${FAIL_RT_SCHEDULER:-0}" \
     bash "$ROOT/scripts/install_cb1_mcu.sh" "$dir/new-artifact"
 }
+# Scheduler failure must block before services stop or the executable changes.
+init_case "$TMP/realtime-failure"
+rc=0
+FAIL_RT_SCHEDULER=1 run_installer "$TMP/realtime-failure" >"$TMP/realtime-failure/output.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/realtime-failure/klipper_mcu"
+[[ "$(cat "$TMP/realtime-failure/state/services/klipper")" == active ]]
+[[ "$(cat "$TMP/realtime-failure/state/services/klipper-mcu")" == active ]]
+grep -q 'no permite SCHED_FIFO' "$TMP/realtime-failure/output.log"
+echo "PASS: realtime scheduler preflight blocks replacement before touching services."
+
 init_case "$TMP/success"
 run_installer "$TMP/success" >"$TMP/success/output.log"
 grep -Eq 'Respaldo de rollback previsto: .+previous-[0-9]{8}-[0-9]{6}-[0-9]+' "$TMP/success/output.log" || { cat "$TMP/success/output.log" >&2; echo "FAIL: rollback backup name lacks a numeric PID suffix." >&2; exit 1; }
