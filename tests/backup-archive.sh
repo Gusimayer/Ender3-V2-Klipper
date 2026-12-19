@@ -74,28 +74,3 @@ sudo env CI=true BACKUP_TEST_MODE=1 BACKUP_TEST_ROOT="$BAD" \
 [[ ! -e "$BAD$HOME_VIRTUAL/backups/ender3-v2/"*-full-backup-*.tar.gz ]]
 
 echo "PASS: backup archive checksum, permissions, extraction, file recovery and fail-closed checks."
-
-RESTORE="$TMP/restore"
-mkdir -p "$RESTORE"
-tar -xzf "$ARCHIVE" -C "$RESTORE"
-cmp "$FIXTURE$HOME_VIRTUAL/printer_data/config/printer.cfg" "$RESTORE$HOME_VIRTUAL/printer_data/config/printer.cfg"
-cmp "$FIXTURE$HOME_VIRTUAL/klipper/src/klippy.py" "$RESTORE$HOME_VIRTUAL/klipper/src/klippy.py"
-cmp "$FIXTURE/usr/local/bin/klipper_mcu" "$RESTORE/usr/local/bin/klipper_mcu"
-cmp "$FIXTURE/etc/systemd/system/klipper-mcu.service" "$RESTORE/etc/systemd/system/klipper-mcu.service"
-
-# Missing mandatory file: fail closed and do not produce a backup archive.
-BAD="$TMP/bad-root"
-mkdir -p "$BAD$HOME_VIRTUAL/printer_data" "$BAD$HOME_VIRTUAL/klipper"
-cp -a "$FIXTURE$HOME_VIRTUAL/printer_data/." "$BAD$HOME_VIRTUAL/printer_data/"
-cp -a "$FIXTURE$HOME_VIRTUAL/klipper/." "$BAD$HOME_VIRTUAL/klipper/"
-cp -a "$FIXTURE/etc" "$BAD/" 
-mkdir -p "$BAD/usr/local/bin"
-# Deliberately omit /usr/local/bin/klipper_mcu.
-rc=0
-sudo env CI=true BACKUP_TEST_MODE=1 BACKUP_TEST_ROOT="$BAD" \
-  BACKUP_TEST_HOME="$HOME_VIRTUAL" SUDO_USER="$RUN_USER" \
-  bash "$ROOT/scripts/backup_full.sh" >/dev/null 2>&1 || rc=$?
-[[ "$rc" -ne 0 ]]
-[[ ! -e "$BAD$HOME_VIRTUAL/backups/ender3-v2/"*-full-backup-*.tar.gz ]]
-
-echo "PASS: backup archive checksum, permissions, extraction, file recovery and fail-closed checks."
