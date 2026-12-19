@@ -32,7 +32,7 @@ sudo env CI=true BACKUP_TEST_MODE=1 BACKUP_TEST_ROOT="$FIXTURE" \
 DEST="$FIXTURE$HOME_VIRTUAL/backups/ender3-v2"
 # The backup script deliberately creates owner-only files as root; hand the
 # disposable fixture back to the CI user before inspecting it.
-sudo chown -R "$RUN_USER:$RUN_GROUP" "$DEST"
+sudo chown -R "$RUN_USER:$RUN_GROUP" "$FIXTURE$HOME_VIRTUAL/backups"
 mapfile -t ARCHIVES < <(find "$DEST" -maxdepth 1 -type f -name '*-full-backup-*.tar.gz' -print)
 [[ "${#ARCHIVES[@]}" -eq 1 ]]
 ARCHIVE="${ARCHIVES[0]}"
