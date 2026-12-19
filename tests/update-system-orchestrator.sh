@@ -9,8 +9,8 @@ trap 'rm -rf -- "$TMP"' EXIT
 SCENARIO="$TMP/success"
 mkdir -p "$SCENARIO/home" "$SCENARIO/mock-bin" "$SCENARIO/serial" "$SCENARIO/device-tree" "$SCENARIO/firmware-root/profiles/manta-stm32g0b1" "$SCENARIO/firmware-root/profiles/cb1-linux"
 printf 'ID=bigtreetech-cb1\nPRETTY_NAME="BIGTREETECH CB1"\nVERSION_CODENAME=trixie\n' > "$SCENARIO/os-release"
-printf 'BigTreeTech CB1\\0' > "$SCENARIO/device-tree/model"
-printf 'bigtreetech,cb1\\0allwinner,sun50i-h616\\0' > "$SCENARIO/device-tree/compatible"
+printf 'BigTreeTech CB1\0' > "$SCENARIO/device-tree/model"
+printf 'bigtreetech,cb1\0allwinner,sun50i-h616\0' > "$SCENARIO/device-tree/compatible"
 : > "$SCENARIO/firmware-root/profiles/manta-stm32g0b1/.config"
 : > "$SCENARIO/firmware-root/profiles/cb1-linux/.config"
 touch "$SCENARIO/serial/usb-Klipper_stm32g0b1xx-test"
@@ -131,9 +131,9 @@ export UPDATE_SYSTEM_MOONRAKER="http://mock.invalid"
 # Armbian identity is accepted only with the positive CB1 Device Tree marker.
 ARMBIAN_FIXTURE="$TMP/armbian-device-tree"
 mkdir -p "$ARMBIAN_FIXTURE"
-printf 'ID=armbian\\nPRETTY_NAME="Armbian 26.11.9 trixie"\\nVERSION_CODENAME=trixie\\n' > "$ARMBIAN_FIXTURE/os-release"
-printf 'BigTreeTech CB1\\0' > "$ARMBIAN_FIXTURE/model"
-printf 'bigtreetech,cb1\\0allwinner,sun50i-h616\\0' > "$ARMBIAN_FIXTURE/compatible"
+printf 'ID=armbian\nPRETTY_NAME="Armbian 26.11.9 trixie"\nVERSION_CODENAME=trixie\n' > "$ARMBIAN_FIXTURE/os-release"
+printf 'BigTreeTech CB1\0' > "$ARMBIAN_FIXTURE/model"
+printf 'bigtreetech,cb1\0allwinner,sun50i-h616\0' > "$ARMBIAN_FIXTURE/compatible"
 env CI=true UPDATE_SYSTEM_TEST_MODE=1 \
   UPDATE_SYSTEM_OS_RELEASE_FILE="$ARMBIAN_FIXTURE/os-release" \
   UPDATE_SYSTEM_DEVICE_TREE_MODEL_FILE="$ARMBIAN_FIXTURE/model" \
@@ -149,8 +149,8 @@ env CI=true UPDATE_SYSTEM_TEST_MODE=1 \
   bash "$ROOT/scripts/update_system.sh" --check >/dev/null
 
 # An Armbian/H616 identity without the CB1-specific marker must be rejected.
-printf 'allwinner,sun50i-h616\\0' > "$ARMBIAN_FIXTURE/compatible"
-printf 'Generic H616 board\\0' > "$ARMBIAN_FIXTURE/model"
+printf 'allwinner,sun50i-h616\0' > "$ARMBIAN_FIXTURE/compatible"
+printf 'Generic H616 board\0' > "$ARMBIAN_FIXTURE/model"
 rc=0
 env CI=true UPDATE_SYSTEM_TEST_MODE=1 \
   UPDATE_SYSTEM_OS_RELEASE_FILE="$ARMBIAN_FIXTURE/os-release" \
