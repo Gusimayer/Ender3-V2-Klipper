@@ -8,18 +8,7 @@ La configuración principal está en:
 ~/printer_data/config/printer.cfg
 ```
 
-El archivo incluye:
-```ini
-[include mainsail.cfg]
-[include adxl.cfg]
-[include macros.cfg]
-[include timelapse.cfg]
-#[include eddy.cfg]
-```
-
-La inclusión de Eddy permanece comentada porque esta máquina utiliza BLTouch y no tiene BTT Eddy instalada.
-
-El archivo principal contiene la configuración de movimiento, TMC2209, extrusor, cama, BLTouch, bed mesh, ventiladores, sensores de temperatura, MCU y calibraciones guardadas.
+La configuración de esta instalación usa BLTouch. La inclusión de Eddy permanece comentada: no hay una BTT Eddy instalada en esta impresora.
 
 ### MCU
 
@@ -39,25 +28,41 @@ serial: /tmp/klipper_host_mcu
 
 No intercambiar estos dispositivos ni reutilizar el firmware de uno en el otro.
 
+## Estado validado tras actualizar Klipper host
+
+El 19 de diciembre de 2026 se actualizó el host Klipper a `v0.14.0-17-g9ef7a5b0`. Moonraker informó `klippy_state=ready`, `klippy_connected=true`, sin componentes fallidos ni avisos en el resultado revisado.
+
+Las dos MCU continuaron conectadas:
+- Manta STM32G0B1: firmware `v0.13.0-628-g373f200ca`.
+- CB1 Linux MCU: firmware `v0.13.0-636-g293e1e9d`.
+
+No se actualizó el firmware de ninguna MCU en esta fase. La comunicación activa con el host v0.14 se verificó; esto no sustituye a la validación funcional de movimiento, homing o sonda.
+
 ## Archivos heredados y componentes
 
 | Archivo | Estado |
 |---|---|
-| `printer.cfg` | Restaurado desde el backup y cargado por Klipper |
+| `printer.cfg` | Configuración principal restaurada y cargada |
 | `macros.cfg` | Restaurado desde el backup |
 | `adxl.cfg` | Restaurado; sensor físico por confirmar |
-| `eddy.cfg` | Excluido; no corresponde al hardware actual |
-| `mainsail.cfg` | Symlink a la instalación nueva de Mainsail Config |
-| `timelapse.cfg` | Symlink al repositorio nuevo Moonraker Timelapse |
+| `eddy.cfg` | Inclusión comentada; no corresponde al hardware actual |
+| `mainsail.cfg` | Symlink a la instalación de Mainsail Config |
+| `timelapse.cfg` | Symlink al repositorio Moonraker Timelapse |
 | `print_area_bed_mesh.cfg` | Symlink existente, pero no incluido desde printer.cfg |
 
-El comentario histórico de `printer.cfg` que menciona una SKR Mini E3 v3.0 es un comentario y no modifica los pines configurados. La placa instalada es Manta E3EZ. Cualquier limpieza de ese comentario debe hacerse como cambio documental separado y no como parte de una migración funcional.
+El comentario histórico de `printer.cfg` que menciona una SKR Mini E3 v3.0 es un comentario y no modifica los pines configurados. La placa instalada es Manta E3EZ.
 
 ## Moonraker
 
-Se conservó `moonraker.conf` de la instalación nueva. No sustituirlo por el archivo antiguo sin comparar sus secciones y comprobar compatibilidad.
+Tras actualizar Moonraker a `v0.11.0-11-g73e8d797`, el servicio se verificó activo, conectado a Klipper y con estado `ready`. La respuesta revisada de `/server/info` informó `failed_components=[]` y `warnings=[]`.
 
-La configuración nueva incorpora entradas Update Manager para los componentes instalados y usa el formato actual de configuración de Crowsnest, Sonar y KlipperScreen.
+Se conservó la configuración nueva de Moonraker. No sustituirla por un archivo antiguo sin comparar sus secciones y comprobar compatibilidad.
+
+## KlipperScreen y Crowsnest
+
+- KlipperScreen: `v0.4.8-60-gc198419f`; servicio activo y pantalla comprobada visualmente después del reinicio.
+- Crowsnest: `v5.0.12-3-g13d772b1`; servicio activo después de la actualización.
+- Mainsail: se preparó el paquete 2.19.0 y se verificó la integridad del ZIP. Confirmar la versión desplegada en la interfaz antes de registrar la actualización como completada.
 
 ## Macros que requieren revisión
 
@@ -69,11 +74,10 @@ También hay macros que usan comandos de retracción que podrían depender de ot
 
 ## Confirmación de arranque
 
-Después de restaurar los archivos que faltaban, el log de Klipper mostró:
-- MCU principal `mcu` cargada e identificada como `stm32g0b1xx`.
-- MCU `CB1` cargada e identificada como `linux`.
-- Ambas MCU configuradas.
-- Inicio de comprobaciones de seguridad de calentador de cama y extrusor.
-- Sin errores de comunicación recientes ni bytes inválidos en el fragmento de log revisado.
+El fragmento de registro del 19 de diciembre de 2026 mostró:
+- Klipper host `v0.14.0-17-g9ef7a5b0` en estado `ready`.
+- MCU principal `mcu` y MCU `CB1` comunicando.
+- Bytes inválidos: 0 en ambas MCU en las estadísticas revisadas.
+- Retransmisiones contabilizadas: 9 en Manta y 0 en CB1 en el intervalo mostrado.
 
-Esto acredita carga de configuración y comunicación básica. No sustituye a las pruebas funcionales de la impresora.
+Esto acredita carga de configuración y comunicación básica. No sustituye a las pruebas funcionales de movimiento, homing, BLTouch, calentamiento o impresión.
