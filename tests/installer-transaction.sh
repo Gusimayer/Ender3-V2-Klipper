@@ -18,7 +18,10 @@ case "$action" in
     [[ -f "$state/$1" ]] && [[ "$(cat "$state/$1")" == active ]]
     ;;
   stop)
-    for service in "$@"; do echo inactive > "$state/$service"; done
+    for service in "$@"; do
+      [[ "$service" != "${FAIL_STOP_SERVICE:-}" ]] || exit 1
+      echo inactive > "$state/$service"
+    done
     ;;
   start)
     service="$1"
@@ -61,7 +64,7 @@ run_installer() {
   local dir="$1" fail_service="${2:-}"
   printf 'INSTALAR CB1 MCU\n' | sudo env PATH="$MOCK:$PATH" \
     MOCK_STATE_DIR="$dir/state" KLIPPER_MCU_BIN="$dir/klipper_mcu" \
-    FAIL_START_SERVICE="$fail_service" \
+    FAIL_START_SERVICE="$fail_service" FAIL_STOP_SERVICE="${FAIL_STOP_SERVICE:-}" \
     bash "$ROOT/scripts/install_cb1_mcu.sh" "$dir/new-artifact"
 }
 init_case "$TMP/success"
@@ -92,5 +95,16 @@ printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/rollback-mcu-start/klipper_mcu"
 [[ "$(cat "$TMP/rollback-mcu-start/state/services/klipper-mcu")" == active ]]
 grep -q 'Binario anterior restaurado' "$TMP/rollback-mcu-start/output.log" || { cat "$TMP/rollback-mcu-start/output.log" >&2; echo "FAIL: klipper-mcu-start rollback did not restore old binary." >&2; exit 1; }
 echo "PASS: rollback after klipper-mcu start failure."
+
+# Failure stopping klipper-mcu must restart both services without replacing
+# the original executable.
+init_case "$TMP/stop-failure"
+rc=0
+FAIL_STOP_SERVICE=klipper-mcu run_installer "$TMP/stop-failure" >"$TMP/stop-failure/output.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/stop-failure/klipper_mcu"
+[[ "$(cat "$TMP/stop-failure/state/services/klipper")" == active ]]
+[[ "$(cat "$TMP/stop-failure/state/services/klipper-mcu")" == active ]]
+echo "PASS: recovery after service-stop failure."
 
 echo "PASS: installer success and rollback simulations completed."
