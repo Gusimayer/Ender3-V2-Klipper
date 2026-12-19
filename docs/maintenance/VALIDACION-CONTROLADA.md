@@ -121,7 +121,7 @@ Solo después de validar por separado las fases anteriores se podrá valorar el 
 bash scripts/update_system.sh --update
 ```
 
-En la primera ejecución, el flujo comprueba como root que `SCHED_FIFO` funciona a la prioridad usada por Klipper y restaura la política anterior. Si la prueba falla, se detiene antes del backup, APT o firmware. Si pasa, realiza el backup, la actualización APT selectiva y la compilación/preparación Manta; se pausa para el flasheo manual. Tras una segunda ejecución y confirmación, instala el ejecutable MCU Linux CB1. El instalador repite la prueba de planificación justo antes de detener los servicios.
+En la primera ejecución, el flujo comprueba como root que `SCHED_FIFO` funciona a la prioridad usada por Klipper y restaura la política anterior. Si la prueba falla, se detiene antes del backup, APT o firmware. Si pasa, realiza el backup y la actualización APT selectiva; antes de compilar/preparar Manta vuelve a verificar servicios, comunicación MCU, Klipper `READY` y estado de impresión. Si el chequeo posterior a APT falla, conserva `APT_COMPLETED` y no prepara firmware. Tras una segunda ejecución y confirmación, verifica de nuevo la impresora e instala el ejecutable MCU Linux CB1. El instalador repite la prueba de planificación justo antes de detener los servicios.
 
 Antes de autorizarlo, revisar la lista exacta de paquetes APT elegibles y las exclusiones. No asumir que `--update` es una operación de solo lectura.
 
