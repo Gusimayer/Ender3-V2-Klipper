@@ -24,6 +24,7 @@ command -v sha256sum >/dev/null || die "sha256sum no disponible."
 command -v curl >/dev/null || die "curl no disponible."
 command -v python3 >/dev/null || die "python3 no disponible."
 command -v file >/dev/null || die "file no disponible."
+command -v ldd >/dev/null || die "ldd no disponible."
 
 systemctl is-active --quiet "$SERVICE_MCU" || die "$SERVICE_MCU no está activo."
 systemctl is-active --quiet "$SERVICE_HOST" || die "$SERVICE_HOST no está activo."
