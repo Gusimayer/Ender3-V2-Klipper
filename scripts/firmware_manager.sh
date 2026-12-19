@@ -205,6 +205,9 @@ build_profile() {
     local current_tmp="$ART/.current.${BASHPID}"
     local old_current_tmp="$ART/.current-rollback.${BASHPID}"
     local had_current=0
+    if [[ -e "$ART/previous" && ! -L "$ART/previous" ]]; then
+        die "ART/previous existe y no es un enlace simbólico; no se sobrescribirá."
+    fi
     ln -s "$artifact_dir" "$current_tmp" ||
         die "No se pudo preparar el enlace current."
     if [[ -L "$ART/current" ]]; then
