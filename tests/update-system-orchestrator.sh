@@ -64,6 +64,7 @@ esac
 MOCK
 cat > "$SCENARIO/mock-bin/sudo" <<'MOCK'
 #!/usr/bin/env bash
+printf 'SUDO %s\n' "$*" >> "$TEST_LOG"
 if [[ "$1" == -v ]]; then exit 0; fi
 exec "$@"
 MOCK
@@ -180,6 +181,7 @@ grep -q '^PREPARE_MANTA ' "$TEST_LOG"
 printf 'MANTA FLASHEADA\n' | bash "$ROOT/scripts/update_system.sh" --update
 [[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == COMPLETE ]]
 grep -q '^INSTALL_CB1 ' "$TEST_LOG"
+grep -q '^SUDO bash .*/install-cb1.sh ' "$TEST_LOG"
 
 # A completed run is idempotent and does not invoke another installation.
 before="$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")"
