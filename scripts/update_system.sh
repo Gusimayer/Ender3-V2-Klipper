@@ -20,7 +20,7 @@ TEST_MODE="${UPDATE_SYSTEM_TEST_MODE:-0}"
 # Production defaults remain fixed to the real CB1 paths and local Moonraker.
 if [[ "$TEST_MODE" == 1 ]]; then
     [[ "${CI:-}" == true && "$EUID" -ne 0 ]] ||
-        { printf 'ERROR: test mode is restricted to non-root CI runs.\\n' >&2; exit 1; }
+        { printf 'ERROR: test mode is restricted to non-root CI runs.\n' >&2; exit 1; }
     OS_RELEASE_FILE="${UPDATE_SYSTEM_OS_RELEASE_FILE:?Missing test OS release fixture}"
     SERIAL_BY_ID_DIR="${UPDATE_SYSTEM_SERIAL_DIR:?Missing test serial directory}"
     BACKUP_SCRIPT="${UPDATE_SYSTEM_BACKUP_SCRIPT:?Missing test backup mock}"
@@ -247,7 +247,7 @@ prepare_manta_phase() {
 verify_manta_after_flash() {
     local answer info stats manta
     section "VERIFICACIÓN TRAS FLASHEO MANUAL MANTA"
-    manta="$(find /dev/serial/by-id -maxdepth 1 -type l -name '*stm32g0b1xx*' -print -quit 2>/dev/null || true)"
+    manta="$(find "$SERIAL_BY_ID_DIR" -maxdepth 1 -type l -name '*stm32g0b1xx*' -print -quit 2>/dev/null || true)"
     [[ -n "$manta" ]] || die "La Manta no aparece en /dev/serial/by-id; no se continúa."
     info="$(curl --fail --silent --show-error --max-time 8 "$MOONRAKER/printer/info")" ||
         die "Moonraker no responde después del flasheo."
