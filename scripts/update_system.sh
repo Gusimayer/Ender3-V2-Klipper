@@ -14,14 +14,33 @@ umask 077
 
 HOME_DIR="${HOME:-/home/biqu}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-BACKUP_SCRIPT="$SCRIPT_DIR/backup_full.sh"
-FIRMWARE_MANAGER="$SCRIPT_DIR/firmware_manager.sh"
-MANTA_PREPARE="$SCRIPT_DIR/prepare_manta_sd.sh"
-CB1_INSTALLER="$SCRIPT_DIR/install_cb1_mcu.sh"
+TEST_MODE="${UPDATE_SYSTEM_TEST_MODE:-0}"
+
+# Test-only dependency injection is accepted only inside CI and never as root.
+# Production defaults remain fixed to the real CB1 paths and local Moonraker.
+if [[ "$TEST_MODE" == 1 ]]; then
+    [[ "${CI:-}" == true && "$EUID" -ne 0 ]] ||
+        { printf 'ERROR: test mode is restricted to non-root CI runs.\\n' >&2; exit 1; }
+    OS_RELEASE_FILE="${UPDATE_SYSTEM_OS_RELEASE_FILE:?Missing test OS release fixture}"
+    SERIAL_BY_ID_DIR="${UPDATE_SYSTEM_SERIAL_DIR:?Missing test serial directory}"
+    BACKUP_SCRIPT="${UPDATE_SYSTEM_BACKUP_SCRIPT:?Missing test backup mock}"
+    FIRMWARE_MANAGER="${UPDATE_SYSTEM_FIRMWARE_MANAGER:?Missing test firmware manager mock}"
+    MANTA_PREPARE="${UPDATE_SYSTEM_MANTA_PREPARE:?Missing test Manta preparation mock}"
+    CB1_INSTALLER="${UPDATE_SYSTEM_CB1_INSTALLER:?Missing test CB1 installer mock}"
+    MOONRAKER="${UPDATE_SYSTEM_MOONRAKER:?Missing test Moonraker URL}"
+else
+    OS_RELEASE_FILE="/etc/os-release"
+    SERIAL_BY_ID_DIR="/dev/serial/by-id"
+    BACKUP_SCRIPT="$SCRIPT_DIR/backup_full.sh"
+    FIRMWARE_MANAGER="$SCRIPT_DIR/firmware_manager.sh"
+    MANTA_PREPARE="$SCRIPT_DIR/prepare_manta_sd.sh"
+    CB1_INSTALLER="$SCRIPT_DIR/install_cb1_mcu.sh"
+    MOONRAKER="http://127.0.0.1:7125"
+fi
+
 FIRMWARE_ROOT="${FIRMWARE_ROOT:-$HOME_DIR/klipper-firmware}"
 STATE_DIR="$FIRMWARE_ROOT/update-state"
 STATE_FILE="$STATE_DIR/phase"
-MOONRAKER="http://127.0.0.1:7125"
 
 PROTECTED_PACKAGES=(
     linux-image-vendor-sunxi64
@@ -81,15 +100,15 @@ is_protected() {
 
 check_platform() {
     [[ "$EUID" -ne 0 ]] || die "Ejecuta como usuario biqu, no con sudo delante de todo el script."
-    [[ -r /etc/os-release ]] || die "No se puede leer /etc/os-release."
+    [[ -r "$OS_RELEASE_FILE" ]] || die "No se puede leer $OS_RELEASE_FILE."
     # shellcheck disable=SC1091
-    source /etc/os-release
+    source "$OS_RELEASE_FILE"
     [[ "${VERSION_CODENAME:-}" == trixie ]] || die "Se requiere Debian 13 Trixie."
     [[ "${ID:-}" == bigtreetech-cb1 || "${PRETTY_NAME:-}" == *BIGTREETECH-CB1* ]] ||
         die "Este script está limitado a la imagen BIGTREETECH CB1."
     [[ "$(dpkg --print-architecture)" == arm64 ]] || die "Se requiere arquitectura arm64."
     local manta
-    manta="$(find /dev/serial/by-id -maxdepth 1 -type l -name '*stm32g0b1xx*' -print -quit 2>/dev/null || true)"
+    manta="$(find "$SERIAL_BY_ID_DIR" -maxdepth 1 -type l -name '*stm32g0b1xx*' -print -quit 2>/dev/null || true)"
     [[ -n "$manta" ]] || die "No se detecta la Manta STM32G0B1 en /dev/serial/by-id."
     printf 'Plataforma: %s / %s / arm64\nManta: %s\n' "$PRETTY_NAME" "$VERSION_CODENAME" "$manta"
 }
