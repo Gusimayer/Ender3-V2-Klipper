@@ -162,7 +162,7 @@ Solicita la contraseña de sudo. El archivo se guarda en:
 ~/backups/ender3-v2/
 ```
 
-El archivo contiene configuraciones que pueden incluir credenciales o datos privados. Está creado con permisos restringidos; no lo publiques ni lo adjuntes a incidencias públicas. El script comprueba el archivo comprimido y genera SHA256. El backup incluye obligatoriamente:
+El archivo contiene configuraciones que pueden incluir credenciales o datos privados. Está creado con permisos restringidos; no lo publiques ni lo adjuntes a incidencias públicas. El script comprueba el archivo comprimido y genera SHA256. Los nombres del archivo y del manifiesto incorporan fecha, hora y PID del proceso para reducir el riesgo de colisiones; el script comprueba que el destino del manifiesto no exista antes de crearlo. El manifiesto se incluye dentro del TAR.GZ. El backup incluye obligatoriamente:
 
 - `~/printer_data` y `~/klipper`.
 - `/usr/local/bin/klipper_mcu` y la unidad `/etc/systemd/system/klipper-mcu.service`.
