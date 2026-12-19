@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
 #
-# update_system.sh — Conservative Debian package updater for BIGTREETECH CB1.
+# update_system.sh — staged maintenance orchestrator for Ender 3 V2 / CB1.
 #
-# --check: local-cache simulation only; no network access or system changes.
-# --update: verified backup, refresh APT indexes, simulate, review, then upgrade
-#           eligible already-installed packages only.
-#
-# Deliberately excluded:
-#   - CB1 kernel, DTB and board-specific U-Boot package
-#   - armbian-firmware (sensitive; review/update separately)
-#   - packages already held by the administrator (APT preserves holds)
-# No automatic reboot, firmware flashing, package removal or new dependency install.
+# --check  : read-only platform/health and APT-cache inspection.
+# --update : APT + verified backup, then Manta SD hand-off, then CB1 MCU.
+# The user performs the Manta SD flash manually between two --update runs.
+# Application components (Klipper host, Moonraker, Mainsail, etc.) remain
+# managed by Mainsail Update Manager and are deliberately not duplicated here.
 
 set -Eeuo pipefail
 export LC_ALL=C
@@ -19,6 +15,13 @@ umask 077
 HOME_DIR="${HOME:-/home/biqu}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP_SCRIPT="$SCRIPT_DIR/backup_full.sh"
+FIRMWARE_MANAGER="$SCRIPT_DIR/firmware_manager.sh"
+MANTA_PREPARE="$SCRIPT_DIR/prepare_manta_sd.sh"
+CB1_INSTALLER="$SCRIPT_DIR/install_cb1_mcu.sh"
+FIRMWARE_ROOT="${FIRMWARE_ROOT:-$HOME_DIR/klipper-firmware}"
+STATE_DIR="$FIRMWARE_ROOT/update-state"
+STATE_FILE="$STATE_DIR/phase"
+MOONRAKER="http://127.0.0.1:7125"
 
 PROTECTED_PACKAGES=(
     linux-image-vendor-sunxi64
@@ -27,38 +30,46 @@ PROTECTED_PACKAGES=(
     armbian-firmware
 )
 
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+section() { printf '\n========== %s ==========\n' "$1"; }
+
 usage() {
     cat <<'HELP'
 Uso:
-  ./update_system.sh --check
-  ./update_system.sh --update
+  bash scripts/update_system.sh --check
+  bash scripts/update_system.sh --update
+  bash scripts/update_system.sh --help
 
 --check
-  Simula actualizaciones usando exclusivamente la caché APT existente.
-  No necesita sudo, no accede a Internet y no modifica el sistema.
+  Diagnóstico de solo lectura y simulación APT con la caché existente.
+  No descarga índices, no instala paquetes, no compila y no modifica archivos.
 
 --update
-  1. Comprueba que el equipo es una BIGTREETECH CB1 con Debian 13 Trixie.
-  2. Comprueba DPKG, espacio, servicios y presencia de la Manta.
-  3. Crea y verifica un backup usando backup.sh.
-  4. Actualiza los índices APT.
-  5. Excluye kernel/DTB/U-Boot de CB1 y armbian-firmware.
-  6. Simula la actualización explícita de paquetes ya instalados.
-  7. Solo continúa tras confirmación escrita.
+  Primera ejecución:
+    1. Valida CB1/Debian Trixie/ARM64, Klipper y ausencia de impresión.
+    2. Crea y verifica backup_full.sh.
+    3. Actualiza APT de forma selectiva (sin kernel/DTB/U-Boot/firmware Armbian).
+    4. Configura/compila la Manta y prepara firmware.bin para microSD.
+    5. Se detiene para que el usuario flashee la Manta manualmente.
 
-No instala paquetes nuevos, no elimina paquetes, no flashea MCU y no reinicia.
-El script backup.sh debe estar en el mismo directorio.
+  Segunda ejecución, después del flasheo manual:
+    6. Exige confirmación expresa del flasheo y verifica Manta detectada y Klipper ready.
+    7. Configura/compila el ejecutable Linux CB1.
+    8. Invoca el instalador transaccional, que exige su propia confirmación.
+    9. Verifica y registra la finalización.
+
+La fase se guarda en ~/klipper-firmware/update-state/phase.
+Vuelve a ejecutar exactamente --update para reanudar; no borres ese estado.
+No reinicia el CB1. No flashea automáticamente la Manta.
+Las actualizaciones de Klipper Host, Moonraker, Mainsail, Crowsnest y
+KlipperScreen siguen haciéndose desde Mainsail > Update Manager.
+
+IMPORTANTE: esta versión es candidata en rama de desarrollo. No usar en
+producción hasta revisión y validación controlada.
 HELP
 }
 
-die() {
-    printf 'ERROR: %s\n' "$*" >&2
-    exit 1
-}
-
-section() {
-    printf '\n========== %s ==========\n' "$1"
-}
+section() { printf '\n========== %s ==========\n' "$1"; }
 
 is_protected() {
     local candidate="$1" protected
@@ -69,247 +80,241 @@ is_protected() {
 }
 
 check_platform() {
+    [[ "$EUID" -ne 0 ]] || die "Ejecuta como usuario biqu, no con sudo delante de todo el script."
     [[ -r /etc/os-release ]] || die "No se puede leer /etc/os-release."
     # shellcheck disable=SC1091
     source /etc/os-release
-
-    [[ "${VERSION_CODENAME:-}" == "trixie" ]] ||
-        die "Se requiere Debian 13 Trixie; detectado: ${VERSION_CODENAME:-desconocido}."
-    [[ "${ID:-}" == "bigtreetech-cb1" || "${PRETTY_NAME:-}" == *"BIGTREETECH-CB1"* ]] ||
+    [[ "${VERSION_CODENAME:-}" == trixie ]] || die "Se requiere Debian 13 Trixie."
+    [[ "${ID:-}" == bigtreetech-cb1 || "${PRETTY_NAME:-}" == *BIGTREETECH-CB1* ]] ||
         die "Este script está limitado a la imagen BIGTREETECH CB1."
-
-    [[ "$(dpkg --print-architecture)" == "arm64" ]] ||
-        die "Arquitectura inesperada: $(dpkg --print-architecture)."
-
+    [[ "$(dpkg --print-architecture)" == arm64 ]] || die "Se requiere arquitectura arm64."
     local manta
     manta="$(find /dev/serial/by-id -maxdepth 1 -type l -name '*stm32g0b1xx*' -print -quit 2>/dev/null || true)"
-    [[ -n "$manta" ]] || die "No se detecta el enlace serie USB de la Manta STM32G0B1."
-    printf 'Plataforma validada: %s / Debian %s / arm64\n' "$PRETTY_NAME" "$VERSION_CODENAME"
-    printf 'Manta detectada: %s\n' "$manta"
+    [[ -n "$manta" ]] || die "No se detecta la Manta STM32G0B1 en /dev/serial/by-id."
+    printf 'Plataforma: %s / %s / arm64\nManta: %s\n' "$PRETTY_NAME" "$VERSION_CODENAME" "$manta"
 }
 
 check_health() {
-    section "COMPROBACIONES PREVIAS"
-
-    command -v apt-get >/dev/null || die "apt-get no está disponible."
-    command -v dpkg >/dev/null || die "dpkg no está disponible."
-    command -v timeout >/dev/null || die "timeout no está disponible."
-    command -v curl >/dev/null || die "curl es necesario para verificar Moonraker."
-    command -v python3 >/dev/null || die "python3 es necesario para interpretar la API de Moonraker."
-
-    local audit
-    audit="$(dpkg --audit 2>&1)" || die "dpkg --audit ha fallado: $audit"
-    [[ -z "$audit" ]] || die "DPKG requiere reparación antes de actualizar:\n$audit"
-
-    local available_kb
+    local audit available_kb service state info stats
+    for cmd in apt-get dpkg timeout curl python3 systemctl sha256sum git make; do
+        command -v "$cmd" >/dev/null || die "Falta el comando requerido: $cmd"
+    done
+    audit="$(dpkg --audit 2>&1)" || die "dpkg --audit falló: $audit"
+    [[ -z "$audit" ]] || die "DPKG necesita reparación antes de continuar: $audit"
     available_kb="$(df -Pk / | awk 'NR==2 {print $4}')"
-    [[ "$available_kb" =~ ^[0-9]+$ ]] || die "No se pudo determinar el espacio libre."
-    (( available_kb >= 1048576 )) || die "Se requiere al menos 1 GiB libre en /."
-
-    printf 'Espacio libre en /: '
-    df -hP / | awk 'NR==2 {print $4}'
-    printf 'Paquetes retenidos (hold):\n'
-    apt-mark showhold || true
-
-    local service state
+    [[ "$available_kb" =~ ^[0-9]+$ ]] && (( available_kb >= 1048576 )) ||
+        die "Se requiere al menos 1 GiB libre en /."
     for service in klipper klipper-mcu moonraker; do
         state="$(systemctl is-active "$service" 2>/dev/null || true)"
-        printf '%-16s %s\n' "$service" "${state:-unknown}"
-        [[ "$state" == "active" ]] || die "El servicio $service no está activo."
+        [[ "$state" == active ]] || die "$service no está activo (estado: ${state:-unknown})."
     done
-
-    section "ESTADO KLIPPER Y ACTIVIDAD DE IMPRESIÓN"
-    local info stats
-    info="$(curl --fail --silent --show-error --max-time 5 http://127.0.0.1:7125/printer/info)" ||
-        die "No se pudo consultar /printer/info en Moonraker."
-    stats="$(curl --fail --silent --show-error --max-time 5 'http://127.0.0.1:7125/printer/objects/query?print_stats=state')" ||
-        die "No se pudo consultar print_stats en Moonraker."
-    python3 -c 'import json,sys; d=json.load(sys.stdin); state=d.get("result",{}).get("state"); print("Klipper:",state); sys.exit(0 if state=="ready" else 1)' <<< "$info" ||
-        die "Klipper no está en estado ready."
-    python3 -c 'import json,sys; d=json.load(sys.stdin); state=d.get("result",{}).get("status",{}).get("print_stats",{}).get("state"); print("Impresión:",state); sys.exit(0 if state in ("standby","complete","cancelled") else 1)' <<< "$stats" ||
-        die "La impresora no está inequívocamente inactiva (posible impresión, pausa o error)."
+    info="$(curl --fail --silent --show-error --max-time 5 "$MOONRAKER/printer/info")" ||
+        die "Moonraker no responde en /printer/info."
+    stats="$(curl --fail --silent --show-error --max-time 5 "$MOONRAKER/printer/objects/query?print_stats=state")" ||
+        die "No se pudo consultar print_stats."
+    python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("result",{}).get("state")=="ready" else 1)' <<< "$info" ||
+        die "Klipper no está ready."
+    python3 -c 'import json,sys; s=json.load(sys.stdin).get("result",{}).get("status",{}).get("print_stats",{}).get("state"); print("Estado impresión:",s); sys.exit(0 if s in ("standby","complete","cancelled") else 1)' <<< "$stats" ||
+        die "La impresora está imprimiendo, pausada o en estado ambiguo."
 }
 
-# Parse apt-get simulation output. We only accept upgrades of packages explicitly
-# listed as already-upgradable and never accept removals or new package installs.
 collect_upgrade_candidates() {
     local simulation
-    simulation="$(apt-get -s upgrade 2>&1)" ||
-        die "La simulación general de APT ha fallado:\\n$simulation"
-    awk '
-        /^Inst / {
-            name=$2
-            sub(/:.*/, "", name)
-            if (name != "") print name
-        }
-        /^Remv / { print "!!REMOVAL!!" }
-    ' <<< "$simulation"
+    simulation="$(apt-get -s upgrade 2>&1)" || die "Falló la simulación APT: $simulation"
+    awk '/^Inst / {n=$2; sub(/:.*/,"",n); if(n!="") print n} /^Remv / {print "!!REMOVAL!!"}' <<< "$simulation"
 }
 
 simulate_explicit_upgrades() {
     local -n packages_ref=$1
     local output line name
     local -A allowed=()
-    local -a install_lines=()
-    local removals=0
-    local unexpected=0
-
-    (("${#packages_ref[@]}" > 0)) || {
-        echo "No hay paquetes elegibles para actualizar."
-        return 0
-    }
-
+    local removals=0 unexpected=0
+    (("${#packages_ref[@]}" > 0)) || { echo "No hay paquetes elegibles."; return 0; }
     for name in "${packages_ref[@]}"; do allowed["$name"]=1; done
-
     output="$(apt-get -s --only-upgrade install "${packages_ref[@]}" 2>&1)" ||
-        die "La simulación de actualización selectiva ha fallado:\n$output"
-
+        die "Falló la simulación selectiva: $output"
     while IFS= read -r line; do
         case "$line" in
-            "Remv "*)
-                printf 'ELIMINACIÓN NO PERMITIDA: %s\n' "$line"
-                removals=1
-                ;;
+            "Remv "*) printf 'ELIMINACIÓN NO PERMITIDA: %s\n' "$line"; removals=1 ;;
             "Inst "*)
-                name="$(awk '{print $2}' <<<"$line")"
-                name="${name%%:*}"
-                install_lines+=("$line")
+                name="$(awk '{print $2}' <<< "$line")"; name="${name%%:*}"
                 if [[ -z "${allowed[$name]+x}" ]]; then
-                    printf 'PAQUETE NO PREVISTO: %s\n' "$line"
-                    unexpected=1
+                    printf 'PAQUETE NO PREVISTO: %s\n' "$line"; unexpected=1
+                else
+                    printf '%s\n' "$line"
                 fi
                 ;;
         esac
     done <<< "$output"
+    (( removals == 0 )) || die "APT propone eliminar paquetes; se cancela."
+    (( unexpected == 0 )) || die "APT propone instalar/actualizar paquetes fuera de la lista permitida."
+}
 
-    (( removals == 0 )) || die "La simulación propone eliminar paquetes; se cancela."
-    (( unexpected == 0 )) || die "La simulación contiene paquetes no incluidos en la lista autorizada."
-    printf '%s\n' "${install_lines[@]}"
+apt_phase() {
+    local candidate_output package
+    local -a candidates=() eligible=()
+    [[ -f "$BACKUP_SCRIPT" ]] || die "No se encuentra $BACKUP_SCRIPT."
+    section "BACKUP PRIVILEGIADO"
+    sudo -v
+    sudo bash "$BACKUP_SCRIPT" || die "El backup falló; no se continuará."
+    section "ÍNDICES APT"
+    sudo apt-get update || die "apt-get update falló."
+    candidate_output="$(collect_upgrade_candidates)"
+    if [[ -n "$candidate_output" ]]; then mapfile -t candidates <<< "$candidate_output"; fi
+    for package in "${candidates[@]}"; do
+        [[ "$package" != "!!REMOVAL!!" ]] || die "La simulación APT propone eliminaciones."
+        if ! is_protected "$package"; then eligible+=("$package"); fi
+    done
+    printf 'Candidatos detectados: %d; elegibles: %d\n' "${#candidates[@]}" "${#eligible[@]}"
+    printf 'Exclusiones: %s\n' "${PROTECTED_PACKAGES[*]}"
+    simulate_explicit_upgrades eligible
+    if (("${#eligible[@]}" > 0)); then
+        local answer
+        read -r -p "Escribe exactamente ACTUALIZAR APT para instalar solo esos paquetes: " answer
+        [[ "$answer" == "ACTUALIZAR APT" ]] || die "Actualización APT cancelada."
+        sudo apt-get --only-upgrade install "${eligible[@]}" ||
+            die "APT falló durante la instalación."
+    else
+        echo "No hay paquetes APT elegibles."
+    fi
+    local audit
+    audit="$(dpkg --audit 2>&1)" || die "dpkg --audit falló tras APT: $audit"
+    [[ -z "$audit" ]] || die "DPKG informa de paquetes pendientes: $audit"
+}
+
+get_state() {
+    [[ -f "$STATE_FILE" ]] && cat "$STATE_FILE" || printf 'START'
+}
+
+set_state() {
+    local next="$1" tmp="$STATE_FILE.tmp.$$"
+    mkdir -p "$STATE_DIR"
+    chmod 700 "$FIRMWARE_ROOT" "$STATE_DIR"
+    printf '%s\n' "$next" > "$tmp"
+    chmod 600 "$tmp"
+    mv -f -- "$tmp" "$STATE_FILE"
+}
+
+ensure_profile() {
+    local profile="$1" config
+    if [[ "$profile" == manta ]]; then
+        config="$FIRMWARE_ROOT/profiles/manta-stm32g0b1/.config"
+    else
+        config="$FIRMWARE_ROOT/profiles/cb1-linux/.config"
+    fi
+    if [[ ! -s "$config" ]]; then
+        section "CONFIGURAR PERFIL $profile"
+        bash "$FIRMWARE_MANAGER" --configure "$profile"
+    else
+        echo "Perfil $profile existente: se conserva su configuración validada."
+    fi
+}
+
+prepare_manta_phase() {
+    local artifact
+    section "PREPARACIÓN FIRMWARE MANTA"
+    ensure_profile manta
+    bash "$FIRMWARE_MANAGER" --build manta
+    artifact="$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/current/klipper-manta-stm32g0b1.bin")"
+    [[ -s "$artifact" ]] || die "No se encuentra el artefacto Manta compilado."
+    bash "$MANTA_PREPARE" "$artifact"
+    set_state MANTA_WAITING_FOR_MANUAL_FLASH
+    echo
+    echo "PAUSA REQUERIDA: copia firmware.bin a la raíz de la microSD, expulsa la tarjeta,"
+    echo "flashea la Manta siguiendo el procedimiento de la placa y vuelve a arrancar."
+    echo "Cuando Klipper vuelva a READY, ejecuta de nuevo: bash scripts/update_system.sh --update"
+}
+
+verify_manta_after_flash() {
+    local answer info stats manta
+    section "VERIFICACIÓN TRAS FLASHEO MANUAL MANTA"
+    manta="$(find /dev/serial/by-id -maxdepth 1 -type l -name '*stm32g0b1xx*' -print -quit 2>/dev/null || true)"
+    [[ -n "$manta" ]] || die "La Manta no aparece en /dev/serial/by-id; no se continúa."
+    info="$(curl --fail --silent --show-error --max-time 8 "$MOONRAKER/printer/info")" ||
+        die "Moonraker no responde después del flasheo."
+    python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("result",{}).get("state")=="ready" else 1)' <<< "$info" ||
+        die "Klipper no está ready después del flasheo."
+    stats="$(curl --fail --silent --show-error --max-time 8 "$MOONRAKER/printer/objects/query?print_stats=state")" ||
+        die "No se pudo comprobar el estado de impresión."
+    python3 -c 'import json,sys; s=json.load(sys.stdin).get("result",{}).get("status",{}).get("print_stats",{}).get("state"); sys.exit(0 if s in ("standby","complete","cancelled") else 1)' <<< "$stats" ||
+        die "La impresora no está inequívocamente inactiva."
+    echo "Manta detectada: $manta"
+    echo "Klipper responde READY. Esto confirma comunicación, no identifica por sí solo el firmware cargado."
+    read -r -p "Si has realizado el flasheo manual de la Manta y has comprobado su arranque, escribe MANTA FLASHEADA: " answer
+    [[ "$answer" == "MANTA FLASHEADA" ]] || die "No se confirma el flasheo; se conserva la fase actual."
+}
+
+install_cb1_phase() {
+    local artifact
+    section "FIRMWARE MCU LINUX CB1"
+    ensure_profile cb1
+    bash "$FIRMWARE_MANAGER" --build cb1
+    artifact="$(readlink -f "$FIRMWARE_ROOT/artifacts/cb1/current/klipper-mcu-cb1")"
+    [[ -s "$artifact" && -x "$artifact" ]] || die "No se encuentra el ejecutable CB1 compilado."
+    bash "$CB1_INSTALLER" "$artifact"
+    set_state COMPLETE
+    echo "MANTENIMIENTO COMPLETADO. No se ha reiniciado el CB1."
+    echo "Comprueba Mainsail, sensores, BLTouch y realiza las pruebas funcionales de forma supervisada."
 }
 
 run_check() {
-    section "DIAGNÓSTICO LOCAL (SIN CAMBIOS)"
+    section "COMPROBACIÓN SIN CAMBIOS"
     check_platform
     check_health
-
-    local candidate_output
-    candidate_output="$(collect_upgrade_candidates)" ||
-        die "No se pudieron obtener los candidatos APT."
-    local -a candidates=()
-    if [[ -n "$candidate_output" ]]; then
-        mapfile -t candidates <<< "$candidate_output"
-    fi
-    local -a eligible=()
-    local package
+    local candidate_output package
+    local -a candidates=() eligible=()
+    candidate_output="$(collect_upgrade_candidates)"
+    if [[ -n "$candidate_output" ]]; then mapfile -t candidates <<< "$candidate_output"; fi
     for package in "${candidates[@]}"; do
-        [[ "$package" == "!!REMOVAL!!" ]] &&
-            die "La simulación general de APT propone eliminar paquetes."
-        if ! is_protected "$package"; then
-            eligible+=("$package")
-        fi
+        [[ "$package" != "!!REMOVAL!!" ]] || die "La simulación APT propone eliminaciones."
+        if ! is_protected "$package"; then eligible+=("$package"); fi
     done
-
-    printf '\nPaquetes con actualización disponible en caché: %d\n' "${#candidates[@]}"
-    printf 'Paquetes elegibles (excluyendo firmware y arranque CB1): %d\n' "${#eligible[@]}"
-    printf 'Excluidos expresamente: %s\n' "${PROTECTED_PACKAGES[*]}"
-    printf '\nSimulación selectiva:\n'
+    printf 'Candidatos APT: %d; elegibles: %d\n' "${#candidates[@]}" "${#eligible[@]}"
     simulate_explicit_upgrades eligible
-    echo
-    echo "CHECK COMPLETADO: no se ha actualizado la caché APT ni modificado el sistema."
+    printf 'Fase guardada: %s\n' "$(get_state)"
+    echo "CHECK COMPLETADO: no se han realizado cambios."
 }
 
 run_update() {
-    section "VALIDACIÓN DE PLATAFORMA"
     check_platform
     check_health
+    [[ -x "$FIRMWARE_MANAGER" || -f "$FIRMWARE_MANAGER" ]] || die "Falta firmware_manager.sh."
+    [[ -f "$MANTA_PREPARE" ]] || die "Falta prepare_manta_sd.sh."
+    [[ -f "$CB1_INSTALLER" ]] || die "Falta install_cb1_mcu.sh."
+    local phase
+    phase="$(get_state)"
+    case "$phase" in
+        START)
+            section "FASE APT Y BACKUP"
+            apt_phase
+            set_state APT_COMPLETED
+            phase=APT_COMPLETED
+            ;;
+        APT_COMPLETED)
+            ;;
+        MANTA_WAITING_FOR_MANUAL_FLASH)
+            verify_manta_after_flash
+            set_state MANTA_VERIFIED
+            phase=MANTA_VERIFIED
+            ;;
+        MANTA_VERIFIED)
+            ;;
+        COMPLETE)
+            echo "Este ciclo ya figura como COMPLETADO. No se repite."
+            exit 0
+            ;;
+        *) die "Estado de actualización desconocido ('$phase'). No se modifica; solicita revisión." ;;
+    esac
 
-    [[ -f "$BACKUP_SCRIPT" ]] ||
-        die "No se encuentra backup_full.sh junto a este script: $BACKUP_SCRIPT"
-
-    command -v sudo >/dev/null || die "sudo no está disponible."
-    echo
-    echo "Se solicitará autenticación sudo. A continuación se creará un backup."
-    sudo -v
-
-    section "COPIA DE SEGURIDAD"
-    sudo bash "$BACKUP_SCRIPT"
-    echo "Backup privilegiado terminado y verificado. Continuando con la actualización de índices APT..."
-
-    section "ACTUALIZACIÓN DE ÍNDICES APT"
-    sudo apt-get update || die "apt-get update ha fallado. No se instalará nada."
-
-    section "SELECCIÓN DE PAQUETES"
-    local candidate_output
-    candidate_output="$(collect_upgrade_candidates)" ||
-        die "No se pudieron obtener los candidatos APT."
-    local -a candidates=()
-    if [[ -n "$candidate_output" ]]; then
-        mapfile -t candidates <<< "$candidate_output"
-    fi
-    local -a eligible=()
-    local package
-    for package in "${candidates[@]}"; do
-        [[ "$package" == "!!REMOVAL!!" ]] &&
-            die "La simulación general de APT propone eliminar paquetes."
-        if ! is_protected "$package"; then
-            eligible+=("$package")
-        fi
-    done
-
-    printf 'Actualizaciones detectadas: %d\n' "${#candidates[@]}"
-    printf 'Actualizaciones elegibles: %d\n' "${#eligible[@]}"
-    printf 'Excluidos: %s\n' "${PROTECTED_PACKAGES[*]}"
-    printf '\nSimulación de los paquetes elegibles:\n'
-    simulate_explicit_upgrades eligible
-
-    (("${#eligible[@]}" > 0)) || {
-        echo "No hay actualizaciones elegibles. Finalizado sin instalar paquetes."
-        exit 0
-    }
-
-    echo
-    echo "IMPORTANTE:"
-    echo " - No se actualizarán kernel, DTB ni U-Boot específico de la CB1."
-    echo " - armbian-firmware queda excluido para revisión manual."
-    echo " - No se instalarán paquetes nuevos ni se eliminarán paquetes."
-    echo " - No se flasheará la Manta ni se reiniciará el CB1."
-    echo
-    read -r -p "Para autorizar la actualización escribe exactamente ACTUALIZAR: " answer
-    [[ "$answer" == "ACTUALIZAR" ]] || die "Operación cancelada por el usuario."
-
-    section "INSTALACIÓN"
-    sudo apt-get --only-upgrade install "${eligible[@]}" ||
-        die "APT ha informado de un error durante la actualización."
-
-    section "COMPROBACIÓN FINAL"
-    local audit
-    audit="$(dpkg --audit 2>&1)" || die "dpkg --audit ha fallado tras actualizar: $audit"
-    [[ -z "$audit" ]] || die "DPKG informa de paquetes pendientes:\n$audit"
-
-    local service state
-    for service in klipper klipper-mcu moonraker; do
-        state="$(systemctl is-active "$service" 2>/dev/null || true)"
-        printf '%-16s %s\n' "$service" "${state:-unknown}"
-    done
-
-    echo
-    echo "ACTUALIZACIÓN COMPLETADA."
-    echo "Revisa Mainsail y los servicios antes de imprimir."
-    echo "No se ha reiniciado el sistema."
+    case "$phase" in
+        APT_COMPLETED) prepare_manta_phase ;;
+        MANTA_VERIFIED) install_cb1_phase ;;
+    esac
 }
 
 case "${1:-}" in
     --help|-h) usage ;;
-    --check)
-        [[ $# -eq 1 ]] || die "Argumentos adicionales no permitidos."
-        run_check
-        ;;
-    --update)
-        [[ $# -eq 1 ]] || die "Argumentos adicionales no permitidos."
-        run_update
-        ;;
-    *)
-        usage
-        exit 2
-        ;;
+    --check) [[ $# -eq 1 ]] || die "Argumentos adicionales no permitidos."; run_check ;;
+    --update) [[ $# -eq 1 ]] || die "Argumentos adicionales no permitidos."; run_update ;;
+    *) usage; exit 2 ;;
 esac
