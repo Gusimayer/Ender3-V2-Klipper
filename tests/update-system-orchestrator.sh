@@ -234,8 +234,13 @@ mkdir -p "$FAIL_APT_INSTALL/home" "$FAIL_APT_INSTALL/firmware-root/profiles/mant
 export HOME="$FAIL_APT_INSTALL/home" FIRMWARE_ROOT="$FAIL_APT_INSTALL/firmware-root" TEST_LOG="$FAIL_APT_INSTALL/actions.log"
 export MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=0 MOCK_APT_INSTALL_FAIL=1
 rc=0
-printf 'ACTUALIZAR APT\\n' | bash "$ROOT/scripts/update_system.sh" --update >/dev/null 2>&1 || rc=$?
-[[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_INSTALLING ]]
+printf 'ACTUALIZAR APT\\n' | bash "$ROOT/scripts/update_system.sh" --update >"$FAIL_APT_INSTALL/output.log" 2>&1 || rc=$?
+if [[ ! -f "$FIRMWARE_ROOT/update-state/phase" || "$(cat "$FIRMWARE_ROOT/update-state/phase")" != APT_INSTALLING ]]; then
+  cat "$FAIL_APT_INSTALL/output.log" >&2
+  echo "Expected APT_INSTALLING after injected APT install failure (exit=$rc)." >&2
+  exit 1
+fi
+[[ "$rc" -ne 0 ]]
 install_calls_before="$(grep -c '^APT --only-upgrade install ' "$TEST_LOG")"
 export MOCK_APT_INSTALL_FAIL=0
 rc=0
