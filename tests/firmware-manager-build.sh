@@ -95,6 +95,7 @@ NEW_MANTA="$(readlink -f "$MANTA_CURRENT")"
 [[ "$OLD_MANTA" != "$NEW_MANTA" ]]
 [[ -L "$FIRMWARE_ROOT/artifacts/manta/previous" ]]
 [[ "$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/previous")" == "$OLD_MANTA" ]]
+PREVIOUS_BEFORE_FAILURE="$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/previous")"
 (
     cd "$MANTA_CURRENT"
     sha256sum --check --status SHA256SUMS
@@ -118,6 +119,7 @@ run_build manta >"$TMP/promotion-failure.log" 2>&1 || rc=$?
 [[ "$rc" -ne 0 ]]
 [[ "$(readlink -f "$MANTA_CURRENT")" == "$NEW_MANTA" ]]
 [[ -L "$FIRMWARE_ROOT/artifacts/manta/previous" ]]
+[[ "$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/previous")" == "$PREVIOUS_BEFORE_FAILURE" ]]
 grep -q 'No se pudo preparar el enlace current' "$TMP/promotion-failure.log"
 rm -f "$TMP/mock-bin/ln"
 
