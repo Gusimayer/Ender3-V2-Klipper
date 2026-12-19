@@ -33,7 +33,7 @@ Comando de comprobación previsto:
 bash scripts/update_system.sh --check
 ```
 
-No continuar si hay errores de paquetes, servicios, comunicación MCU, espacio o identificación de plataforma.
+No continuar si hay errores de paquetes, servicios, comunicación MCU, espacio o identificación de plataforma. La identificación del CB1 debe provenir de la identidad vendor o del Device Tree específico (`bigtreetech,cb1` / modelo `BigTreeTech CB1`); el SoC H616 genérico o el hostname no bastan.
 
 ## 3. Fase B — Backup y comprobación de recuperación
 
