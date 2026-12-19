@@ -50,6 +50,22 @@ cat > "$MOCK/ldd" <<'MOCK_LDD'
 #!/usr/bin/env bash
 echo "statically linked"
 MOCK_LDD
+cat > "$MOCK/cp" <<'MOCK_CP'
+#!/usr/bin/env bash
+if [[ "${FAIL_BACKUP_COPY:-0}" == 1 && "${1:-}" == -a ]]; then
+  echo "injected backup copy failure" >&2
+  exit 74
+fi
+exec /usr/bin/cp "$@"
+MOCK_CP
+cat > "$MOCK/mv" <<'MOCK_MV'
+#!/usr/bin/env bash
+if [[ "${FAIL_REPLACE_MV:-0}" == 1 && "${1:-}" == -fT && "${2:-}" == *.new.* ]]; then
+  echo "injected executable replacement failure" >&2
+  exit 75
+fi
+exec /usr/bin/mv "$@"
+MOCK_MV
 chmod +x "$MOCK"/*
 init_case() {
   local dir="$1"
@@ -65,6 +81,7 @@ run_installer() {
   printf 'INSTALAR CB1 MCU\n' | sudo env PATH="$MOCK:$PATH" \
     MOCK_STATE_DIR="$dir/state" KLIPPER_MCU_BIN="$dir/klipper_mcu" \
     FAIL_START_SERVICE="$fail_service" FAIL_STOP_SERVICE="${FAIL_STOP_SERVICE:-}" \
+    FAIL_BACKUP_COPY="${FAIL_BACKUP_COPY:-0}" FAIL_REPLACE_MV="${FAIL_REPLACE_MV:-0}" \
     bash "$ROOT/scripts/install_cb1_mcu.sh" "$dir/new-artifact"
 }
 init_case "$TMP/success"
@@ -106,5 +123,26 @@ printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/stop-failure/klipper_mcu"
 [[ "$(cat "$TMP/stop-failure/state/services/klipper")" == active ]]
 [[ "$(cat "$TMP/stop-failure/state/services/klipper-mcu")" == active ]]
 echo "PASS: recovery after service-stop failure."
+
+# A failed backup copy occurs after both services stop but before replacement.
+init_case "$TMP/backup-copy-failure"
+rc=0
+FAIL_BACKUP_COPY=1 run_installer "$TMP/backup-copy-failure" >"$TMP/backup-copy-failure/output.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+printf 'OLD-KLIPPER-MCU\\n' | cmp -s - "$TMP/backup-copy-failure/klipper_mcu"
+[[ "$(cat "$TMP/backup-copy-failure/state/services/klipper")" == active ]]
+[[ "$(cat "$TMP/backup-copy-failure/state/services/klipper-mcu")" == active ]]
+echo "PASS: recovery after previous-binary backup-copy failure."
+
+# A failed atomic replacement must restore the original from the verified backup.
+init_case "$TMP/replace-mv-failure"
+rc=0
+FAIL_REPLACE_MV=1 run_installer "$TMP/replace-mv-failure" >"$TMP/replace-mv-failure/output.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+printf 'OLD-KLIPPER-MCU\\n' | cmp -s - "$TMP/replace-mv-failure/klipper_mcu"
+[[ "$(cat "$TMP/replace-mv-failure/state/services/klipper")" == active ]]
+[[ "$(cat "$TMP/replace-mv-failure/state/services/klipper-mcu")" == active ]]
+grep -q 'Binario anterior restaurado' "$TMP/replace-mv-failure/output.log"
+echo "PASS: recovery after atomic executable replacement failure."
 
 echo "PASS: installer success and rollback simulations completed."
