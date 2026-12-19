@@ -86,7 +86,7 @@ if grep -q 'not found' <<< "$LDD_OUTPUT"; then
     die "El nuevo ejecutable tiene bibliotecas dinámicas ausentes: $LDD_OUTPUT"
 fi
 
-STAMP="$(date '+%Y%m%d-%H%M%S')-$"
+STAMP="$(date '+%Y%m%d-%H%M%S')-${BASHPID}"
 BACKUP="${BIN}.previous-${STAMP}"
 [[ ! -e "$BACKUP" && ! -L "$BACKUP" ]] || die "El destino del backup ya existe; no se sobrescribirá: $BACKUP"
 TMP="${BIN}.new.$"
