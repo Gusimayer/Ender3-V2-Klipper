@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-12-19 — Actualización controlada de Klipper y servicios
+
+### Klipper host
+- Actualizado a `v0.14.0-17-g9ef7a5b0`.
+- Moonraker confirmó Klipper en estado `ready`.
+- Se verificó comunicación activa con la Manta STM32G0B1 y la MCU Linux del CB1.
+- Ambas MCU conservaron sus firmware v0.13; no se realizó ningún flasheo.
+- En las estadísticas revisadas, ambas MCU informaron cero bytes inválidos; Manta registró 9 retransmisiones y CB1 ninguna.
+
+### Servicios
+- Moonraker actualizado a `v0.11.0-11-g73e8d797`; servicio activo, Klippy conectado y sin componentes fallidos ni avisos en la consulta revisada.
+- KlipperScreen actualizado a `v0.4.8-60-gc198419f`; servicio activo y pantalla comprobada visualmente.
+- Crowsnest actualizado a `v5.0.12-3-g13d772b1`; servicio activo.
+- Mainsail 2.19.0: ZIP descargado y comprobado sin errores; despliegue pendiente de confirmación en el equipo.
+
+### No actualizado
+- No se ejecutó actualización general APT.
+- No se modificaron kernel, DTB ni U-Boot; se mantiene `7.0.2-vendor-sunxi64`.
+- No se actualizaron firmware Manta ni MCU Linux CB1.
+- No se modificaron calibraciones, pines ni configuración de movimiento.
+
+### Próximas validaciones
+- Confirmar despliegue de Mainsail 2.19.0.
+- Revisar temperaturas en Mainsail y estado del BLTouch.
+- Realizar homing y pruebas de movimiento controladas.
+- Ejecutar una impresión supervisada antes de dar por cerrada la validación funcional.
+
+## 2026-12-17 — Inspección V4L2 de la cámara
+- Registrado el controlador V4L2 `ov534` y la identificación `USB Camera-B4.09.24.1`.
+- Confirmado formato activo YUYV 640×480.
+- Aclarado que el valor 255 FPS de Streaming Parameters no se toma como tasa real de captura; se mantiene Crowsnest a 15 FPS hasta verificar el stream efectivo.
+
 ## 2026-12-17 — Inicio de la documentación de migración
 
 ### Proyecto
@@ -14,24 +46,9 @@
 ### Estado técnico
 - Klipper carga la configuración y comunica con la Manta STM32G0B1 y la MCU Linux del CB1.
 - Crowsnest inicia ustreamer en `/dev/video0` a 640×480 y 15 FPS.
-- Pruebas funcionales de movimiento, sonda, acelerómetro, cámara y impresión todavía pendientes.
+- Pruebas funcionales de movimiento, sonda, acelerómetro, cámara e impresión todavía pendientes.
 
 ### Seguridad
 - Se mantiene la microSD original con Bookworm como medio de recuperación.
 - No se flashea la Manta durante esta migración.
 - No se incorpora el antiguo archivo Eddy residual ni se publican credenciales.
-
-## 2026-12-17 — Inspección V4L2 de la cámara
-- Instalado `v4l-utils` sin actualizar paquetes existentes ni retirar componentes.
-- Registrados los formatos GRBG y YUYV y los modos anunciados por el dispositivo.
-- Se mantiene Crowsnest a 15 FPS hasta validar la negociación real de ustreamer y la visualización desde Mainsail.
-
-## 2026-12-17 — Identificación y formato actual de la cámara
-- Registrado el controlador V4L2 `ov534` y la identificación `USB Camera-B4.09.24.1`.
-- Confirmado formato activo YUYV 640×480.
-- Aclarado que el valor 255 FPS de Streaming Parameters no se toma como tasa real de captura; se mantiene Crowsnest a 15 FPS hasta verificar el stream efectivo.
-
-## 2026-12-17 — Primer script de diagnóstico
-- Añadido `scripts/diagnose.sh`, herramienta de solo lectura para recoger el estado del CB1, servicios, repositorios, MCU y caché APT.
-- Incluye simulación `apt-get -s upgrade`; no ejecuta actualizaciones ni modifica el sistema.
-- Documentadas sus instrucciones de uso y límites de seguridad.
