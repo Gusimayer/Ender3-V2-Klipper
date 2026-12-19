@@ -80,4 +80,13 @@ printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/rollback/klipper_mcu"
 [[ "$(cat "$TMP/rollback/state/services/klipper-mcu")" == active ]]
 grep -q 'Binario anterior restaurado' "$TMP/rollback/output.log"
 
+init_case "$TMP/rollback-mcu-start"
+rc=0
+run_installer "$TMP/rollback-mcu-start" klipper-mcu >"$TMP/rollback-mcu-start/output.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+printf 'OLD-KLIPPER-MCU\\n' | cmp -s - "$TMP/rollback-mcu-start/klipper_mcu"
+[[ "$(cat "$TMP/rollback-mcu-start/state/services/klipper")" == active ]]
+[[ "$(cat "$TMP/rollback-mcu-start/state/services/klipper-mcu")" == active ]]
+grep -q 'Binario anterior restaurado' "$TMP/rollback-mcu-start/output.log"
+
 echo "PASS: installer success and rollback simulations completed."
