@@ -7,8 +7,10 @@ TMP="$(mktemp -d)"
 trap 'rm -rf -- "$TMP"' EXIT
 
 SCENARIO="$TMP/success"
-mkdir -p "$SCENARIO/home" "$SCENARIO/mock-bin" "$SCENARIO/serial" "$SCENARIO/firmware-root/profiles/manta-stm32g0b1" "$SCENARIO/firmware-root/profiles/cb1-linux"
+mkdir -p "$SCENARIO/home" "$SCENARIO/mock-bin" "$SCENARIO/serial" "$SCENARIO/device-tree" "$SCENARIO/firmware-root/profiles/manta-stm32g0b1" "$SCENARIO/firmware-root/profiles/cb1-linux"
 printf 'ID=bigtreetech-cb1\nPRETTY_NAME="BIGTREETECH CB1"\nVERSION_CODENAME=trixie\n' > "$SCENARIO/os-release"
+printf 'BigTreeTech CB1\\0' > "$SCENARIO/device-tree/model"
+printf 'bigtreetech,cb1\\0allwinner,sun50i-h616\\0' > "$SCENARIO/device-tree/compatible"
 : > "$SCENARIO/firmware-root/profiles/manta-stm32g0b1/.config"
 : > "$SCENARIO/firmware-root/profiles/cb1-linux/.config"
 touch "$SCENARIO/serial/usb-Klipper_stm32g0b1xx-test"
@@ -117,12 +119,54 @@ export HOME="$SCENARIO/home"
 export FIRMWARE_ROOT="$SCENARIO/firmware-root"
 export PATH="$SCENARIO/mock-bin:$PATH"
 export UPDATE_SYSTEM_OS_RELEASE_FILE="$SCENARIO/os-release"
+export UPDATE_SYSTEM_DEVICE_TREE_MODEL_FILE="$SCENARIO/device-tree/model"
+export UPDATE_SYSTEM_DEVICE_TREE_COMPATIBLE_FILE="$SCENARIO/device-tree/compatible"
 export UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial"
 export UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh"
 export UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh"
 export UPDATE_SYSTEM_MANTA_PREPARE="$SCENARIO/prepare-manta.sh"
 export UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh"
 export UPDATE_SYSTEM_MOONRAKER="http://mock.invalid"
+
+# Armbian identity is accepted only with the positive CB1 Device Tree marker.
+ARMBIAN_FIXTURE="$TMP/armbian-device-tree"
+mkdir -p "$ARMBIAN_FIXTURE"
+printf 'ID=armbian\\nPRETTY_NAME="Armbian 26.11.9 trixie"\\nVERSION_CODENAME=trixie\\n' > "$ARMBIAN_FIXTURE/os-release"
+printf 'BigTreeTech CB1\\0' > "$ARMBIAN_FIXTURE/model"
+printf 'bigtreetech,cb1\\0allwinner,sun50i-h616\\0' > "$ARMBIAN_FIXTURE/compatible"
+env CI=true UPDATE_SYSTEM_TEST_MODE=1 \
+  UPDATE_SYSTEM_OS_RELEASE_FILE="$ARMBIAN_FIXTURE/os-release" \
+  UPDATE_SYSTEM_DEVICE_TREE_MODEL_FILE="$ARMBIAN_FIXTURE/model" \
+  UPDATE_SYSTEM_DEVICE_TREE_COMPATIBLE_FILE="$ARMBIAN_FIXTURE/compatible" \
+  UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial" \
+  UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh" \
+  UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh" \
+  UPDATE_SYSTEM_MANTA_PREPARE="$SCENARIO/prepare-manta.sh" \
+  UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh" \
+  UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
+  HOME="$SCENARIO/home" FIRMWARE_ROOT="$SCENARIO/firmware-root" \
+  PATH="$SCENARIO/mock-bin:$PATH" \
+  bash "$ROOT/scripts/update_system.sh" --check >/dev/null
+
+# An Armbian/H616 identity without the CB1-specific marker must be rejected.
+printf 'allwinner,sun50i-h616\\0' > "$ARMBIAN_FIXTURE/compatible"
+printf 'Generic H616 board\\0' > "$ARMBIAN_FIXTURE/model"
+rc=0
+env CI=true UPDATE_SYSTEM_TEST_MODE=1 \
+  UPDATE_SYSTEM_OS_RELEASE_FILE="$ARMBIAN_FIXTURE/os-release" \
+  UPDATE_SYSTEM_DEVICE_TREE_MODEL_FILE="$ARMBIAN_FIXTURE/model" \
+  UPDATE_SYSTEM_DEVICE_TREE_COMPATIBLE_FILE="$ARMBIAN_FIXTURE/compatible" \
+  UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial" \
+  UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh" \
+  UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh" \
+  UPDATE_SYSTEM_MANTA_PREPARE="$SCENARIO/prepare-manta.sh" \
+  UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh" \
+  UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
+  HOME="$SCENARIO/home" FIRMWARE_ROOT="$SCENARIO/firmware-root" \
+  PATH="$SCENARIO/mock-bin:$PATH" \
+  bash "$ROOT/scripts/update_system.sh" --check >"$ARMBIAN_FIXTURE/rejected.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+grep -q 'No se pudo identificar BIGTREETECH CB1' "$ARMBIAN_FIXTURE/rejected.log"
 
 # First invocation: backup, selective APT, Manta build and staging pause.
 printf 'ACTUALIZAR APT\n' | bash "$ROOT/scripts/update_system.sh" --update
@@ -210,6 +254,8 @@ done
 export HOME="$SCENARIO/home" FIRMWARE_ROOT="$SCENARIO/firmware-root" TEST_LOG="$SCENARIO/actions.log"
 env PATH="$NO_BUILD_BIN" CI=true UPDATE_SYSTEM_TEST_MODE=1 \
   UPDATE_SYSTEM_OS_RELEASE_FILE="$SCENARIO/os-release" \
+  UPDATE_SYSTEM_DEVICE_TREE_MODEL_FILE="$SCENARIO/device-tree/model" \
+  UPDATE_SYSTEM_DEVICE_TREE_COMPATIBLE_FILE="$SCENARIO/device-tree/compatible" \
   UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial" \
   UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh" \
   UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh" \
