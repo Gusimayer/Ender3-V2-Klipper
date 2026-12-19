@@ -1,5 +1,7 @@
 # Mantenimiento y actualizaciones
 
+**Guía paso a paso de descarga, instalación y ejecución:** [GUIA-USO-SCRIPTS.md](GUIA-USO-SCRIPTS.md). Incluye cómo copiar los archivos al CB1, dónde colocarlos, comandos y opciones, permisos y advertencias de seguridad.
+
 ## Objetivo
 
 Mantener la Ender 3 V2 con BIGTREETECH Manta E3EZ + CB1 mediante procedimientos verificables, separados por componente y con recuperación disponible antes de cualquier operación de riesgo.
