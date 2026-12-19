@@ -55,7 +55,7 @@ init_case() {
   echo active > "$dir/state/klipper-mcu"
   printf 'OLD-KLIPPER-MCU\n' > "$dir/klipper_mcu"
   printf 'NEW-KLIPPER-MCU\n' > "$dir/new-artifact"
-  chmod 755 "$dir/new-artifact"
+  chmod 755 "$dir/klipper_mcu" "$dir/new-artifact"
 }
 run_installer() {
   local dir="$1" fail_service="${2:-}"
