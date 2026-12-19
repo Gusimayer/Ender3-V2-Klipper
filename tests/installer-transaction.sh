@@ -129,7 +129,7 @@ init_case "$TMP/backup-copy-failure"
 rc=0
 FAIL_BACKUP_COPY=1 run_installer "$TMP/backup-copy-failure" >"$TMP/backup-copy-failure/output.log" 2>&1 || rc=$?
 [[ "$rc" -ne 0 ]]
-printf 'OLD-KLIPPER-MCU\\n' | cmp -s - "$TMP/backup-copy-failure/klipper_mcu"
+printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/backup-copy-failure/klipper_mcu"
 [[ "$(cat "$TMP/backup-copy-failure/state/services/klipper")" == active ]]
 [[ "$(cat "$TMP/backup-copy-failure/state/services/klipper-mcu")" == active ]]
 echo "PASS: recovery after previous-binary backup-copy failure."
@@ -139,7 +139,7 @@ init_case "$TMP/replace-mv-failure"
 rc=0
 FAIL_REPLACE_MV=1 run_installer "$TMP/replace-mv-failure" >"$TMP/replace-mv-failure/output.log" 2>&1 || rc=$?
 [[ "$rc" -ne 0 ]]
-printf 'OLD-KLIPPER-MCU\\n' | cmp -s - "$TMP/replace-mv-failure/klipper_mcu"
+printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/replace-mv-failure/klipper_mcu"
 [[ "$(cat "$TMP/replace-mv-failure/state/services/klipper")" == active ]]
 [[ "$(cat "$TMP/replace-mv-failure/state/services/klipper-mcu")" == active ]]
 grep -q 'Binario anterior restaurado' "$TMP/replace-mv-failure/output.log"
