@@ -16,11 +16,20 @@ command -v sha256sum >/dev/null || fail "sha256sum no disponible."
 
 BACKUP_USER="${SUDO_USER:-}"
 [[ -n "$BACKUP_USER" && "$BACKUP_USER" != root ]] || fail "No se pudo identificar al usuario que invocó sudo."
-BACKUP_HOME="$(getent passwd "$BACKUP_USER" | cut -d: -f6)"
-[[ -n "$BACKUP_HOME" && -d "$BACKUP_HOME" ]] || fail "No se encontró el HOME de $BACKUP_USER."
+ROOT_PREFIX=""
+if [[ "${BACKUP_TEST_MODE:-0}" == 1 ]]; then
+    [[ "${CI:-}" == true && "$EUID" -eq 0 ]] || fail "El modo de prueba solo se permite como root dentro de CI."
+    ROOT_PREFIX="${BACKUP_TEST_ROOT:?Falta BACKUP_TEST_ROOT}"
+    [[ "$ROOT_PREFIX" == /* && -d "$ROOT_PREFIX" ]] || fail "BACKUP_TEST_ROOT debe ser un directorio absoluto existente."
+    BACKUP_HOME="${BACKUP_TEST_HOME:?Falta BACKUP_TEST_HOME}"
+    [[ "$BACKUP_HOME" == /home/* ]] || fail "BACKUP_TEST_HOME debe estar dentro de /home."
+else
+    BACKUP_HOME="$(getent passwd "$BACKUP_USER" | cut -d: -f6)"
+fi
+[[ -n "$BACKUP_HOME" && -d "$ROOT_PREFIX$BACKUP_HOME" ]] || fail "No se encontró el HOME de $BACKUP_USER."
 
 STAMP="$(date '+%Y%m%d-%H%M%S')"
-DEST_DIR="${BACKUP_HOME}/backups/ender3-v2"
+DEST_DIR="${ROOT_PREFIX}${BACKUP_HOME}/backups/ender3-v2"
 ARCHIVE="${DEST_DIR}/$(hostname -s)-full-backup-${STAMP}.tar.gz"
 PARTIAL="${ARCHIVE}.partial"
 MANIFEST="$(mktemp)"
@@ -49,8 +58,9 @@ REQUIRED=(
     /etc/hostname
     /etc/hosts
 )
-for p in "${REQUIRED[@]}"; do
-    [[ -e "$p" || -L "$p" ]] || fail "Falta una ruta obligatoria: $p"
+for i in "${!REQUIRED[@]}"; do
+    p="${REQUIRED[$i]}"
+    [[ -e "$ROOT_PREFIX$p" || -L "$ROOT_PREFIX$p" ]] || fail "Falta una ruta obligatoria: $p"
 done
 
 # Add present system configuration and application trees. These may contain
@@ -73,7 +83,7 @@ CANDIDATES=(
 )
 : > "$PATHS_FILE"
 for p in "${REQUIRED[@]}" "${CANDIDATES[@]}"; do
-    if [[ -e "$p" || -L "$p" ]]; then
+    if [[ -e "$ROOT_PREFIX$p" || -L "$ROOT_PREFIX$p" ]]; then
         rel="${p#/}"
         grep -Fqx -- "$rel" "$PATHS_FILE" || printf '%s\n' "$rel" >> "$PATHS_FILE"
     fi
@@ -93,10 +103,10 @@ done
     dpkg-query -W -f='${binary:Package}\t${Version}\n' 2>/dev/null || true
     echo
     echo "MCU executable SHA256:"
-    sha256sum /usr/local/bin/klipper_mcu
+    sha256sum "$ROOT_PREFIX/usr/local/bin/klipper_mcu"
     echo
     echo "Git status:"
-    for repo in "$BACKUP_HOME/klipper" "$BACKUP_HOME/moonraker" "$BACKUP_HOME/mainsail-config"; do
+    for repo in "$ROOT_PREFIX$BACKUP_HOME/klipper" "$ROOT_PREFIX$BACKUP_HOME/moonraker" "$ROOT_PREFIX$BACKUP_HOME/mainsail-config"; do
         if [[ -d "$repo/.git" ]]; then
             echo "--- $repo ---"
             git -C "$repo" status --short 2>&1 || true
@@ -113,7 +123,7 @@ trap 'rm -f -- "$MANIFEST" "$PATHS_FILE" "$MANIFEST_COPY"; [[ ! -e "$PARTIAL" ]]
 
 mapfile -t PATHS < "$PATHS_FILE"
 tar --create --gzip --file="$PARTIAL" --numeric-owner --acls --xattrs \
-    --warning=no-file-changed -C / "${PATHS[@]}" \
+    --warning=no-file-changed -C "$ROOT_PREFIX" "${PATHS[@]}" \
     -C "$DEST_DIR" "$(basename "$MANIFEST_COPY")" ||
     fail "tar no pudo completar el backup."
 
