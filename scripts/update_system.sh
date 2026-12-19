@@ -94,6 +94,8 @@ check_health() {
     command -v apt-get >/dev/null || die "apt-get no está disponible."
     command -v dpkg >/dev/null || die "dpkg no está disponible."
     command -v timeout >/dev/null || die "timeout no está disponible."
+    command -v curl >/dev/null || die "curl es necesario para verificar Moonraker."
+    command -v python3 >/dev/null || die "python3 es necesario para interpretar la API de Moonraker."
 
     local audit
     audit="$(dpkg --audit 2>&1)" || die "dpkg --audit ha fallado: $audit"
@@ -115,6 +117,17 @@ check_health() {
         printf '%-16s %s\n' "$service" "${state:-unknown}"
         [[ "$state" == "active" ]] || die "El servicio $service no está activo."
     done
+
+    section "ESTADO KLIPPER Y ACTIVIDAD DE IMPRESIÓN"
+    local info stats
+    info="$(curl --fail --silent --show-error --max-time 5 http://127.0.0.1:7125/printer/info)" ||
+        die "No se pudo consultar /printer/info en Moonraker."
+    stats="$(curl --fail --silent --show-error --max-time 5 'http://127.0.0.1:7125/printer/objects/query?print_stats=state')" ||
+        die "No se pudo consultar print_stats en Moonraker."
+    python3 -c 'import json,sys; d=json.load(sys.stdin); state=d.get("result",{}).get("state"); print("Klipper:",state); sys.exit(0 if state=="ready" else 1)' <<< "$info" ||
+        die "Klipper no está en estado ready."
+    python3 -c 'import json,sys; d=json.load(sys.stdin); state=d.get("result",{}).get("status",{}).get("print_stats",{}).get("state"); print("Impresión:",state); sys.exit(0 if state in ("standby","complete","cancelled") else 1)' <<< "$stats" ||
+        die "La impresora no está inequívocamente inactiva (posible impresión, pausa o error)."
 }
 
 # Parse apt-get simulation output. We only accept upgrades of packages explicitly
