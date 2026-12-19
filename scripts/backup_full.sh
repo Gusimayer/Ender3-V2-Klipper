@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+#
+# backup_full.sh — Privileged, verified recovery archive for Ender 3 V2 / CB1.
+# Run through sudo. The archive is private (0600) because it may contain
+# Wi-Fi credentials, printer secrets and other system configuration.
+#
+set -Eeuo pipefail
+export LC_ALL=C
+umask 077
+
+fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+[[ "${EUID}" -eq 0 ]] || fail "Ejecuta este script mediante sudo."
+command -v tar >/dev/null || fail "tar no disponible."
+command -v gzip >/dev/null || fail "gzip no disponible."
+command -v sha256sum >/dev/null || fail "sha256sum no disponible."
+
+BACKUP_USER="${SUDO_USER:-}"
+[[ -n "$BACKUP_USER" && "$BACKUP_USER" != root ]] || fail "No se pudo identificar al usuario que invocó sudo."
+BACKUP_HOME="$(getent passwd "$BACKUP_USER" | cut -d: -f6)"
+[[ -n "$BACKUP_HOME" && -d "$BACKUP_HOME" ]] || fail "No se encontró el HOME de $BACKUP_USER."
+
+STAMP="$(date '+%Y%m%d-%H%M%S')"
+DEST_DIR="${BACKUP_HOME}/backups/ender3-v2"
+ARCHIVE="${DEST_DIR}/$(hostname -s)-full-backup-${STAMP}.tar.gz"
+PARTIAL="${ARCHIVE}.partial"
+MANIFEST="$(mktemp)"
+PATHS_FILE="$(mktemp)"
+cleanup() {
+    rm -f -- "$MANIFEST" "$PATHS_FILE"
+    [[ ! -e "$PARTIAL" ]] || printf 'AVISO: archivo parcial conservado: %s\n' "$PARTIAL" >&2
+}
+trap cleanup EXIT
+
+mkdir -p "$DEST_DIR"
+chown "$BACKUP_USER":"$(id -gn "$BACKUP_USER")" "$DEST_DIR"
+chmod 700 "$DEST_DIR"
+[[ ! -e "$ARCHIVE" && ! -e "$PARTIAL" ]] || fail "El destino ya existe."
+FREE_KB="$(df -Pk "$DEST_DIR" | awk 'NR==2 {print $4}')"
+[[ "$FREE_KB" =~ ^[0-9]+$ ]] && (( FREE_KB >= 1048576 )) || fail "Se requiere al menos 1 GiB libre."
+
+# Mandatory recovery-critical files. If any is missing, do not claim a full backup.
+REQUIRED=(
+    "$BACKUP_HOME/printer_data"
+    "$BACKUP_HOME/klipper"
+    /usr/local/bin/klipper_mcu
+    /etc/systemd/system/klipper-mcu.service
+    /etc/os-release
+    /etc/fstab
+    /etc/hostname
+    /etc/hosts
+)
+for p in "${REQUIRED[@]}"; do
+    [[ -e "$p" || -L "$p" ]] || fail "Falta una ruta obligatoria: $p"
+done
+
+# Add present system configuration and application trees. These may contain
+# credentials; keep the resulting archive readable only by the owner.
+CANDIDATES=(
+    "$BACKUP_HOME/moonraker"
+    "$BACKUP_HOME/mainsail"
+    "$BACKUP_HOME/mainsail-config"
+    "$BACKUP_HOME/crowsnest"
+    "$BACKUP_HOME/KlipperScreen"
+    "$BACKUP_HOME/sonar"
+    "$BACKUP_HOME/print_area_bed_mesh"
+    /etc/systemd/system
+    /etc/NetworkManager
+    /etc/netplan
+    /etc/udev/rules.d
+    /etc/default
+    /etc/armbian
+    /boot
+)
+: > "$PATHS_FILE"
+for p in "${REQUIRED[@]}" "${CANDIDATES[@]}"; do
+    if [[ -e "$p" || -L "$p" ]]; then
+        rel="${p#/}"
+        grep -Fqx -- "$rel" "$PATHS_FILE" || printf '%s\n' "$rel" >> "$PATHS_FILE"
+    fi
+done
+
+{
+    echo "Ender 3 V2 / BIGTREETECH CB1 privileged backup"
+    echo "Created: $(date --iso-8601=seconds)"
+    echo "Hostname: $(hostname)"
+    echo "Invoking user: $BACKUP_USER"
+    echo "Kernel: $(uname -a)"
+    echo
+    echo "Included paths relative to /:"
+    cat "$PATHS_FILE"
+    echo
+    echo "Package and MCU inventory:"
+    dpkg-query -W -f='${binary:Package}\t${Version}\n' 2>/dev/null || true
+    echo
+    echo "MCU executable SHA256:"
+    sha256sum /usr/local/bin/klipper_mcu
+    echo
+    echo "Git status:"
+    for repo in "$BACKUP_HOME/klipper" "$BACKUP_HOME/moonraker" "$BACKUP_HOME/mainsail-config"; do
+        if [[ -d "$repo/.git" ]]; then
+            echo "--- $repo ---"
+            git -C "$repo" status --short 2>&1 || true
+            git -C "$repo" log -1 --format='%H %s' 2>&1 || true
+        fi
+    done
+} > "$MANIFEST"
+
+# Store the manifest at a unique path inside the archive.
+cp "$MANIFEST" "$DEST_DIR/backup-manifest-$STAMP.txt"
+MANIFEST_COPY="$DEST_DIR/backup-manifest-$STAMP.txt"
+chmod 600 "$MANIFEST_COPY"
+trap 'rm -f -- "$MANIFEST" "$PATHS_FILE" "$MANIFEST_COPY"; [[ ! -e "$PARTIAL" ]] || printf "AVISO: archivo parcial conservado: %s\n" "$PARTIAL" >&2' EXIT
+
+mapfile -t PATHS < "$PATHS_FILE"
+tar --create --gzip --file="$PARTIAL" --numeric-owner --acls --xattrs \
+    --warning=no-file-changed -C / "${PATHS[@]}" \
+    -C "$DEST_DIR" "$(basename "$MANIFEST_COPY")" ||
+    fail "tar no pudo completar el backup."
+
+gzip -t "$PARTIAL" || fail "Falló gzip -t."
+tar -tzf "$PARTIAL" >/dev/null || fail "Falló la lectura de la estructura tar."
+mv -- "$PARTIAL" "$ARCHIVE"
+chown "$BACKUP_USER":"$(id -gn "$BACKUP_USER")" "$ARCHIVE"
+chmod 600 "$ARCHIVE"
+HASH="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+printf '%s  %s\n' "$HASH" "$(basename "$ARCHIVE")" > "$ARCHIVE.sha256"
+chown "$BACKUP_USER":"$(id -gn "$BACKUP_USER")" "$ARCHIVE.sha256"
+chmod 600 "$ARCHIVE.sha256"
+
+echo "BACKUP PRIVILEGIADO COMPLETADO Y VERIFICADO"
+printf 'Archivo: %s\nSHA256: %s\n' "$ARCHIVE" "$HASH"
+echo "Nota: la integridad del archivo se ha comprobado; todavía no equivale a una prueba de restauración."
