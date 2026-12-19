@@ -22,6 +22,8 @@ if [[ "$TEST_MODE" == 1 ]]; then
     [[ "${CI:-}" == true && "$EUID" -ne 0 ]] ||
         { printf 'ERROR: test mode is restricted to non-root CI runs.\n' >&2; exit 1; }
     OS_RELEASE_FILE="${UPDATE_SYSTEM_OS_RELEASE_FILE:?Missing test OS release fixture}"
+    DEVICE_TREE_MODEL_FILE="${UPDATE_SYSTEM_DEVICE_TREE_MODEL_FILE:?Missing test Device Tree model fixture}"
+    DEVICE_TREE_COMPATIBLE_FILE="${UPDATE_SYSTEM_DEVICE_TREE_COMPATIBLE_FILE:?Missing test Device Tree compatible fixture}"
     SERIAL_BY_ID_DIR="${UPDATE_SYSTEM_SERIAL_DIR:?Missing test serial directory}"
     BACKUP_SCRIPT="${UPDATE_SYSTEM_BACKUP_SCRIPT:?Missing test backup mock}"
     FIRMWARE_MANAGER="${UPDATE_SYSTEM_FIRMWARE_MANAGER:?Missing test firmware manager mock}"
@@ -30,6 +32,8 @@ if [[ "$TEST_MODE" == 1 ]]; then
     MOONRAKER="${UPDATE_SYSTEM_MOONRAKER:?Missing test Moonraker URL}"
 else
     OS_RELEASE_FILE="/etc/os-release"
+    DEVICE_TREE_MODEL_FILE="/proc/device-tree/model"
+    DEVICE_TREE_COMPATIBLE_FILE="/proc/device-tree/compatible"
     SERIAL_BY_ID_DIR="/dev/serial/by-id"
     BACKUP_SCRIPT="$SCRIPT_DIR/backup_full.sh"
     FIRMWARE_MANAGER="$SCRIPT_DIR/firmware_manager.sh"
@@ -104,13 +108,34 @@ check_platform() {
     # shellcheck disable=SC1091
     source "$OS_RELEASE_FILE"
     [[ "${VERSION_CODENAME:-}" == trixie ]] || die "Se requiere Debian 13 Trixie."
-    [[ "${ID:-}" == bigtreetech-cb1 || "${PRETTY_NAME:-}" == *BIGTREETECH-CB1* ]] ||
-        die "Este script está limitado a la imagen BIGTREETECH CB1."
+
+    # Accept either the vendor OS identity or a positive hardware identity from
+    # the Device Tree. Do not infer the board from hostname or generic H616 SoC.
+    local device_tree_model="" compatible="" cb1_detected=0
+    if [[ -r "$DEVICE_TREE_MODEL_FILE" ]]; then
+        IFS= read -r -d '' device_tree_model < "$DEVICE_TREE_MODEL_FILE" || true
+    fi
+    if [[ "${ID:-}" == bigtreetech-cb1 || "${PRETTY_NAME:-}" == *BIGTREETECH-CB1* ]]; then
+        cb1_detected=1
+    elif [[ "$device_tree_model" == "BigTreeTech CB1" && -n "$device_tree_model" ]]; then
+        cb1_detected=1
+    elif [[ -r "$DEVICE_TREE_COMPATIBLE_FILE" ]]; then
+        while IFS= read -r -d '' compatible; do
+            if [[ "$compatible" == "bigtreetech,cb1" ]]; then
+                cb1_detected=1
+                break
+            fi
+        done < "$DEVICE_TREE_COMPATIBLE_FILE"
+    fi
+    [[ "$cb1_detected" == 1 ]] ||
+        die "No se pudo identificar BIGTREETECH CB1 mediante os-release o Device Tree."
     [[ "$(dpkg --print-architecture)" == arm64 ]] || die "Se requiere arquitectura arm64."
     local manta
     manta="$(find "$SERIAL_BY_ID_DIR" -maxdepth 1 -type l -name '*stm32g0b1xx*' -print -quit 2>/dev/null || true)"
     [[ -n "$manta" ]] || die "No se detecta la Manta STM32G0B1 en /dev/serial/by-id."
-    printf 'Plataforma: %s / %s / arm64\nManta: %s\n' "$PRETTY_NAME" "$VERSION_CODENAME" "$manta"
+    printf 'Plataforma: %s / %s / arm64\n' "${PRETTY_NAME:-${ID:-unknown}}" "$VERSION_CODENAME"
+    [[ -n "$device_tree_model" ]] && printf 'Device Tree: %s\n' "$device_tree_model"
+    printf 'Manta: %s\n' "$manta"
 }
 
 check_health() {
