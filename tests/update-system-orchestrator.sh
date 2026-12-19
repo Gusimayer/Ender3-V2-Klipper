@@ -54,6 +54,7 @@ case "$*" in
     printf 'Inst curl [1.0] (2.0 repo)\n'
     ;;
   '--only-upgrade install '*)
+    [[ "${MOCK_APT_INSTALL_FAIL:-0}" != 1 ]] || exit 32
     exit 0
     ;;
   *) echo "unexpected apt-get args: $*" >&2; exit 2 ;;
@@ -227,4 +228,20 @@ env PATH="$NO_BUILD_BIN" CI=true UPDATE_SYSTEM_TEST_MODE=1 \
   UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
   HOME="$HOME" FIRMWARE_ROOT="$FIRMWARE_ROOT" \
   /bin/bash "$ROOT/scripts/update_system.sh" --update >/dev/null
+# An interrupted/failed APT package transaction must fail closed on retry.
+FAIL_APT_INSTALL="$TMP/apt-install-failure"
+mkdir -p "$FAIL_APT_INSTALL/home" "$FAIL_APT_INSTALL/firmware-root/profiles/manta-stm32g0b1" "$FAIL_APT_INSTALL/firmware-root/profiles/cb1-linux"
+export HOME="$FAIL_APT_INSTALL/home" FIRMWARE_ROOT="$FAIL_APT_INSTALL/firmware-root" TEST_LOG="$FAIL_APT_INSTALL/actions.log"
+export MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=0 MOCK_APT_INSTALL_FAIL=1
+rc=0
+printf 'ACTUALIZAR APT\\n' | bash "$ROOT/scripts/update_system.sh" --update >/dev/null 2>&1 || rc=$?
+[[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_INSTALLING ]]
+install_calls_before="$(grep -c '^APT --only-upgrade install ' "$TEST_LOG")"
+export MOCK_APT_INSTALL_FAIL=0
+rc=0
+bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
+install_calls_after="$(grep -c '^APT --only-upgrade install ' "$TEST_LOG")"
+[[ "$rc" -ne 0 && "$install_calls_before" == "$install_calls_after" ]]
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_INSTALLING ]]
+
 echo "PASS: update_system success, resume, idempotency and injected failure tests completed."
