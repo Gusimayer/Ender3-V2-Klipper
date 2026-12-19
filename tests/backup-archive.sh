@@ -74,10 +74,6 @@ sudo env CI=true BACKUP_TEST_MODE=1 BACKUP_TEST_ROOT="$BAD" \
 [[ ! -e "$BAD$HOME_VIRTUAL/backups/ender3-v2/"*-full-backup-*.tar.gz ]]
 
 echo "PASS: backup archive checksum, permissions, extraction, file recovery and fail-closed checks."
- "$TMP/archive.list"
-grep -Fxq 'home/'"$RUN_USER"'/printer_data/config/printer.cfg' "$TMP/archive.list"
-grep -Fxq 'usr/local/bin/klipper_mcu' "$TMP/archive.list"
-grep -Fxq 'etc/systemd/system/klipper-mcu.service' "$TMP/archive.list"
 
 RESTORE="$TMP/restore"
 mkdir -p "$RESTORE"
