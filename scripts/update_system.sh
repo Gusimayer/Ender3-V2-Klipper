@@ -179,8 +179,13 @@ run_check() {
     check_platform
     check_health
 
+    local candidate_output
+    candidate_output="$(collect_upgrade_candidates)" ||
+        die "No se pudieron obtener los candidatos APT."
     local -a candidates=()
-    mapfile -t candidates < <(collect_upgrade_candidates)
+    if [[ -n "$candidate_output" ]]; then
+        mapfile -t candidates <<< "$candidate_output"
+    fi
     local -a eligible=()
     local package
     for package in "${candidates[@]}"; do
@@ -221,8 +226,13 @@ run_update() {
     sudo apt-get update || die "apt-get update ha fallado. No se instalará nada."
 
     section "SELECCIÓN DE PAQUETES"
+    local candidate_output
+    candidate_output="$(collect_upgrade_candidates)" ||
+        die "No se pudieron obtener los candidatos APT."
     local -a candidates=()
-    mapfile -t candidates < <(collect_upgrade_candidates)
+    if [[ -n "$candidate_output" ]]; then
+        mapfile -t candidates <<< "$candidate_output"
+    fi
     local -a eligible=()
     local package
     for package in "${candidates[@]}"; do
