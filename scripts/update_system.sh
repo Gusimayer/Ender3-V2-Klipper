@@ -215,14 +215,20 @@ get_state() {
 }
 
 set_state() {
-    local next="$1" tmp="$STATE_FILE.tmp.$$"
+    local next="$1" tmp
     mkdir -p "$STATE_DIR"
     chmod 700 "$FIRMWARE_ROOT" "$STATE_DIR"
-    printf '%s\n' "$next" > "$tmp"
+    tmp="$(mktemp "$STATE_DIR/.phase.XXXXXX")" || die "No se pudo crear el estado temporal."
+    if ! printf '%s\\n' "$next" > "$tmp"; then
+        rm -f -- "$tmp"
+        die "No se pudo escribir el estado temporal."
+    fi
     chmod 600 "$tmp"
-    mv -f -- "$tmp" "$STATE_FILE"
+    mv -f -- "$tmp" "$STATE_FILE" || {
+        rm -f -- "$tmp"
+        die "No se pudo guardar la fase $next."
+    }
 }
-
 ensure_profile() {
     local profile="$1" config
     if [[ "$profile" == manta ]]; then
