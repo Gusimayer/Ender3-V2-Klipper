@@ -47,7 +47,7 @@ jobs:
       - name: Update orchestrator phase tests
         run: bash tests/update-system-orchestrator.sh
 
-      - name: Backup archive and restore verification
+      - name: Backup archive and extraction tests
         run: bash tests/backup-archive.sh
 
       - name: ShellCheck errors
