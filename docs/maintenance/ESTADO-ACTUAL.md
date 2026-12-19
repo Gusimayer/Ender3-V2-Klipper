@@ -1,91 +1,170 @@
 # Estado actual del actualizador automático
 
-**Última revisión:** 19 de diciembre de 2026  
+**Revisión:** 20 de diciembre de 2026  
+**Repositorio:** `Gusimayer/Ender3-V2-Klipper`  
 **Rama:** `maintenance/update-system-v2`  
-**Commit revisado:** `06497665104415b265fb29fb0247e7624b7ee4d5`  
-**Equipo:** Ender 3 V2 + BIGTREETECH Manta E3EZ (STM32G0B1) + CB1  
-**Estado general:** candidato en validación; todavía no autorizado para ejecutar la fase modificadora `--update`.
+**Equipo objetivo:** Ender 3 V2 + BIGTREETECH Manta E3EZ (STM32G0B1) + CB1  
+**Estado:** código endurecido y en validación CI; pendiente de validación controlada del flujo modificador en el hardware real.
 
-## 1. Estado de GitHub y CI
+> Este documento pertenece exclusivamente al proyecto de actualización de la Ender 3 V2. El proyecto de Sovol Zero se utiliza únicamente como referencia técnica cuando resulte útil; sus scripts no son el objetivo ni se copian como solución de este repositorio.
 
-La rama de trabajo apunta al commit `06497665104415b265fb29fb0247e7624b7ee4d5` (`docs: add controlled hardware validation protocol`).
+## 1. Alcance y comportamiento previsto
 
-La ejecución GitHub Actions **#97 — Shell validation** terminó correctamente (`success`). Pasaron:
-- Sintaxis Bash.
-- Smoke tests de CLI.
-- Pruebas simuladas de transacción del instalador CB1.
-- Pruebas de preparación de microSD Manta.
-- Pruebas del gestor de firmware aislado.
-- Pruebas de fases del orquestador de actualización.
-- Pruebas de archivo, checksum y extracción del backup de prueba.
-- ShellCheck con severidad error.
+El objetivo es coordinar de forma conservadora:
 
-Estas pruebas se ejecutan con mocks/fixtures en CI. No prueban el hardware real, el APT real del CB1, el flasheo físico ni la restauración real del sistema.
+1. Diagnóstico de plataforma, Klipper, MCU, estado de impresión y APT.
+2. Backup verificado del CB1 antes de las operaciones modificadoras.
+3. Actualización selectiva de paquetes Debian, sin tocar kernel, DTB, U-Boot ni `armbian-firmware`.
+4. Compilación y preparación del firmware STM32G0B1 de la Manta para microSD.
+5. Pausa obligatoria para el flasheo físico manual de la Manta.
+6. Reanudación, verificación operativa y actualización transaccional del ejecutable MCU Linux del CB1.
+7. Registro persistente de fase, verificación de resultados y recuperación ante fallos detectables.
 
-## 2. Script que se debe probar
+Las actualizaciones del Klipper Host, Moonraker, Mainsail, Crowsnest y KlipperScreen siguen gestionándose desde Mainsail → Update Manager; no se duplican en este actualizador.
 
-El objetivo es **`scripts/update_system.sh` de esta rama**, no los scripts locales homónimos de `~/migration-tools`.
+## 2. Estado actual del CB1
 
-- Blob SHA revisado: `521949213752a8db392bed661e49bfd688f642d4`.
-- `--check`: diagnóstico de solo lectura y simulación APT con caché local. No instala, no descarga índices, no compila y no modifica archivos.
-- `--update`: flujo modificador y por fases. Realiza backup, puede actualizar paquetes APT elegibles, prepara firmware Manta para flasheo manual y, en una segunda ejecución, puede instalar el ejecutable MCU Linux del CB1.
-- No reinicia automáticamente el CB1 y no flashea automáticamente la Manta.
-- Las exclusiones APT incluyen kernel, DTB, U-Boot y `armbian-firmware`.
+Último estado comunicado y comprobado después de corregir la restricción de planificación en tiempo real:
 
-## 3. Datos ya comprobados del CB1
-
-En el equipo se había registrado:
-- Hostname: `bigtreetech-cb1`.
-- Sistema: Armbian 26.11.9 Trixie; `ID=armbian`, `VERSION_CODENAME=trixie`.
-- Arquitectura: ARM64.
-- Kernel: `7.0.2-vendor-sunxi64`.
-- Servicios Klipper, klipper-mcu, Moonraker y Crowsnest activos en la última comprobación comunicada.
+- Armbian 26.11.9, Debian 13 Trixie, ARM64.
+- Kernel `7.0.2-vendor-sunxi64`.
+- Device Tree: modelo `BigTreeTech CB1`, compatible `bigtreetech,cb1`.
 - Klipper Host: `v0.14.0-17-g9ef7a5b0`.
-- Firmware Manta: `v0.13.0-628-g373f200ca`.
-- Firmware MCU Linux CB1: `v0.13.0-636-g293e1e9d`.
 - Moonraker: `v0.11.0-11-g73e8d797`.
+- Manta E3EZ: firmware comunicado `v0.13.0-628-g373f200ca`.
+- MCU Linux CB1: firmware comunicado `v0.13.0-636-g293e1e9d`.
+- Servicios `klipper` y `klipper-mcu`: activos.
+- Mainsail: `Klipper state: Ready`.
 
-La auditoría APT independiente ya realizada el 19-12-2026 no encontró paquetes elegibles: `0 upgraded, 0 newly installed, 0 to remove`; `armbian-plymouth-theme` quedó retenido. Esta auditoría se hizo con un script local distinto y **no equivale a ejecutar el `--check` del repositorio**.
+### Restricción de planificación en tiempo real
 
-## 4. Identificación del CB1 mediante Device Tree
+Se identificó que el kernel tenía `CONFIG_RT_GROUP_SCHED=y` y cgroups v2, y que el uso de `SCHED_FIFO` era rechazado con `EPERM`. En este CB1 se añadió a `/boot/armbianEnv.txt`:
 
-La salida obtenida directamente en el CB1 confirma:
-- Modelo: `BigTreeTech CB1`.
-- Compatible: `bigtreetech,cb1` y `allwinner,sun50i-h616`.
-- El sistema operativo se identifica como Armbian (`ID=armbian`), no como la imagen vendor.
-
-Se ha adaptado `check_platform()` para aceptar el identificador de placa específico `bigtreetech,cb1` en `/proc/device-tree/compatible` o el modelo exacto `BigTreeTech CB1`, manteniendo Trixie, ARM64 y detección de la Manta como requisitos independientes. No se acepta el hostname ni el SoC H616 genérico como prueba suficiente.
-
-Se añadieron fixtures CI para comprobar:
-- Aceptación de Armbian cuando el Device Tree identifica explícitamente el CB1.
-- Rechazo de una placa H616 genérica sin identificador CB1.
-
-```bash
-printf '%s\n' '--- Device Tree model ---'
-tr -d '\0' </proc/device-tree/model 2>/dev/null; echo
-printf '%s\n' '--- Device Tree compatible ---'
-tr '\0' '\n' </proc/device-tree/compatible 2>/dev/null
+```ini
+extraargs=rt_group_sched=0
 ```
 
-## 5. Perfiles de firmware y artefactos
+La copia anterior se conservó como `/boot/armbianEnv.txt.bak-rt-group-20261219-224303`. Se verificó que el parámetro aparece en `/proc/cmdline` y que una prueba con privilegios de root puede establecer `SCHED_FIFO` y restaurar `SCHED_OTHER`.
 
-Ya se comprobó:
-- `~/klipper-firmware` no existe todavía.
-- No se encontraron binarios `klipper.bin`, `klipper.elf` ni `klipper_mcu` en los directorios inspeccionados.
-- `~/migration-backup/klipper/.config` es la semilla histórica Linux CB1 y contiene los símbolos esperados (Linux process, 50 MHz, VID/PID y número de serie).
-- `~/klipper/.config` es una configuración AVR ATmega2560; no debe reutilizarse como perfil CB1 ni Manta.
-- La primera configuración Manta/CB1 mediante `firmware_manager.sh` todavía requiere revisión manual de `menuconfig`. No aceptar perfiles automáticamente sin validar sus opciones contra el hardware.
+El actualizador no modifica el arranque ni el kernel. La nueva versión prueba la capacidad real de planificación a la prioridad que utiliza Klipper, restaura la política original y cancela antes de efectuar cambios si la prueba falla.
 
-## 6. Próximos pasos — orden obligatorio
+## 3. Backup del CB1
 
-1. Confirmar CI verde para la nueva validación de Device Tree.
-2. Obtener el repositorio de esta rama en el CB1 (no ejecutar el script homónimo de `~/migration-tools`) y ejecutar **solo**:
-   `bash scripts/update_system.sh --check`.
-3. Revisar la salida completa. No ejecutar `--update` si falla una comprobación, si hay una impresión activa o si el estado real no coincide.
-4. Antes de cualquier operación modificadora, revisar el backup privilegiado, verificar su checksum y extracción y disponer de una copia externa. Revisar también el procedimiento de recuperación.
-5. Revisar y configurar por separado los perfiles Manta y CB1; compilar y verificar manifiestos, hashes y artefactos antes de cualquier instalación.
-6. Solo tras completar y aprobar las fases anteriores, realizar la validación controlada de APT, flasheo manual Manta e instalación CB1 descrita en `VALIDACION-CONTROLADA.md`.
+Backup completo de rutas seleccionadas, creado el 19 de diciembre de 2026:
 
-## 7. Regla de registro
+- Archivo: `bigtreetech-cb1-full-backup-20261219-212257-60438.tar.gz`.
+- SHA256: `64a6be948db3139f901f03551fcae56f5ac42bbc63be02fea9f7375be88b3844`.
+- Tamaño aproximado: 128 MB.
+- Verificaciones realizadas: `sha256sum -c`, `gzip -t`, manifiesto y rutas obligatorias.
+- El usuario copió el archivo y su checksum a Windows y confirmó que el hash coincidía.
 
-Actualizar este documento y `VALIDACION-CONTROLADA.md` después de cada prueba real, indicando fecha, comando exacto, resultado observado y si fue CI simulado o hardware real. No marcar como completado ningún paso que no se haya ejecutado y verificado.
+Este backup **no es una imagen completa de la microSD**, no contiene todos los paquetes `.deb` y no se ha probado una restauración bare-metal. Debe conservarse también fuera del CB1.
+
+## 4. Componentes del repositorio
+
+### `scripts/update_system.sh`
+
+- `--check`: diagnóstico de solo lectura y simulación APT con la caché existente. No descarga índices, no instala paquetes, no compila y no modifica archivos.
+- `--update`: coordinador de fases con estado persistente en `~/klipper-firmware/update-state/phase`.
+- Se ejecuta como usuario normal; utiliza `sudo` únicamente en las operaciones privilegiadas.
+- Antes del backup, APT o firmware, comprueba como root que `SCHED_FIFO` funciona a la prioridad de Klipper y restaura la política anterior.
+- Excluye `linux-image-vendor-sunxi64`, `linux-dtb-vendor-sunxi64`, `linux-u-boot-bigtreetech-cb1-vendor` y `armbian-firmware`.
+- Solo actualiza paquetes ya instalados, simula los cambios y cancela si APT propone eliminaciones o paquetes no autorizados.
+- No reinicia automáticamente el CB1 ni flashea automáticamente la Manta.
+
+Fases previstas:
+
+```text
+START
+  → backup + comprobación RT + APT selectivo
+  → APT_COMPLETED
+  → build Manta + staging microSD
+  → MANTA_WAITING_FOR_MANUAL_FLASH
+  → confirmación manual y verificación operativa de Manta
+  → MANTA_VERIFIED
+  → build MCU Linux CB1 + instalación transaccional
+  → COMPLETE
+```
+
+Si una transacción APT queda interrumpida en `APT_INSTALLING`, el script no reintenta automáticamente. Se requiere revisar el estado de paquetes antes de continuar.
+
+### `scripts/firmware_manager.sh`
+
+Gestiona perfiles y worktrees de compilación aislados para Manta y CB1. Compilar no instala ni flashea firmware.
+
+### `scripts/prepare_manta_sd.sh`
+
+Prepara el artefacto Manta con nombre `firmware.bin`, checksum y carpeta de staging. No escribe una tarjeta microSD ni realiza el flasheo físico.
+
+### `scripts/install_cb1_mcu.sh`
+
+Instalador transaccional del ejecutable Linux MCU del CB1:
+
+- Requiere root; el orquestador lo invoca mediante `sudo`.
+- Valida el ELF AArch64, dependencias y SHA256.
+- Comprueba `SCHED_FIFO` a la prioridad de Klipper antes de detener servicios.
+- Comprueba que Klipper esté `ready` y la impresión inactiva.
+- Conserva el ejecutable anterior con nombre versionado y checksum.
+- Sustituye el binario atómicamente.
+- Reinicia MCU y Klipper, exige servicios activos, Moonraker `ready` e impresión inactiva.
+- En errores detectables intenta restaurar el binario y recuperar los servicios; conserva el backup para intervención manual.
+
+## 5. Perfiles y artefactos compilados en el CB1
+
+Se configuraron y compilaron ambos perfiles desde el Klipper instalado en `~/klipper`, commit fuente `9ef7a5b018ce7e5c35ea1a5f25ffe332d9bf9247`.
+
+### Manta STM32G0B1
+
+- Perfil: `~/klipper-firmware/profiles/manta-stm32g0b1/.config`.
+- SHA256 de configuración: `43b4967f2ed57c6123f5ef528ea74cc5e603acd8e5f1c3eae9b247c03bd0ab14`.
+- Opciones revisadas: STM32G0B1, bootloader 8 KiB, cristal 8 MHz, USB PA11/PA12.
+- Artefacto: `klipper-manta-stm32g0b1.bin`.
+- SHA256: `5cc95b75ffc584c09dc526359ee57e1b30140b4573e708bab420aab16f5f4d4e`.
+
+No se ha flasheado este artefacto en la Manta; el firmware que comunica actualmente sigue siendo el registrado en la sección 2.
+
+### MCU Linux CB1
+
+- Perfil: `~/klipper-firmware/profiles/cb1-linux/.config`.
+- SHA256 de configuración: `90b68e5e57ad3d0b73e0baf6f4f913ffc44fa79a14e2a94cf3de59a8bd41af7c`.
+- Opciones: Linux process, 50 MHz, VID/PID y número de serie configurados.
+- Artefacto: `klipper-mcu-cb1`, ELF AArch64 dinámico.
+- SHA256: `cd717729a50478155a9d7a3b32b08816cd85fdd395f1388733d5e648c0f057a7`.
+- Las bibliotecas requeridas se comprobaron con `ldd`; no se encontraron dependencias ausentes.
+
+El binario original en producción se restauró tras una prueba anterior fallida cuando `SCHED_FIFO` estaba bloqueado. Su SHA256 es `9173c1385ca1c7e91e606646faec801a4f9c34dcb18ddcb902abdf83a8296e9a`. La instalación del nuevo artefacto mediante la versión actual del instalador aún no se ha validado en el hardware.
+
+## 6. Correcciones de código recientes
+
+- Corregido el uso de la raíz del sistema de archivos en el TAR del backup de producción.
+- Corregida la invocación del instalador CB1: el coordinador eleva privilegios con `sudo`, sin exigir ejecutar todo el actualizador como root.
+- Añadida la comprobación `SCHED_FIFO` al principio del ciclo, antes del backup, APT o firmware, y repetida por el instalador antes de tocar servicios.
+- La prueba usa la prioridad máxima RT dividida por dos, igual que la lógica de Klipper, y restaura la política anterior.
+- Añadida comprobación posterior de `print_stats.state`; no se declara éxito si la impresora no está inequívocamente inactiva.
+- Ampliadas las pruebas de instalación, recuperación, ejecución privilegiada y rechazo temprano cuando no hay planificación RT.
+
+## 7. Validación automatizada y estado de publicación
+
+GitHub Actions ejecuta:
+
+- Sintaxis Bash y ShellCheck.
+- Pruebas seguras de CLI.
+- Pruebas simuladas de instalación, rollback y fallo de `SCHED_FIFO`.
+- Pruebas de staging de microSD Manta.
+- Pruebas aisladas del gestor de firmware.
+- Pruebas de fases, reanudación, idempotencia, APT y rechazo temprano del orquestador.
+- Pruebas de backup, checksum y extracción desde fixtures.
+
+Estas pruebas usan mocks/fixtures. No validan el flasheo físico, una instalación real del firmware MCU, una pérdida de alimentación ni una impresión real.
+
+**El flujo `--update` no se ha ejecutado en el CB1 operativo.** La última comprobación `--check` realizada antes de estas modificaciones no encontró paquetes APT elegibles; debe repetirse con la versión actual del repositorio. La validación en hardware del nuevo instalador y una impresión supervisada siguen pendientes. No declarar el actualizador listo para producción hasta que el CI de la revisión actual esté verde y se complete el protocolo de `VALIDACION-CONTROLADA.md`.
+
+## 8. Próxima secuencia
+
+1. En el CB1, revisar `git status --short --branch` dentro de `~/Ender3-V2-Klipper`. Si no hay cambios locales que deban conservarse, actualizar la rama con `git pull --ff-only`; nunca usar `reset --hard` ni `git clean`.
+2. Ejecutar únicamente `bash scripts/update_system.sh --check` y revisar toda la salida.
+3. Revisar `bash scripts/firmware_manager.sh --status`, perfiles, manifiestos y hashes.
+4. Antes del primer `--update`, confirmar backup externo, estado Klipper `READY`, impresión inactiva y aceptación explícita de la ventana de mantenimiento: el flujo actualizará APT según la lista aprobada y después preparará un firmware nuevo para flasheo manual de la Manta.
+5. Completar las fases de Manta y CB1 bajo supervisión, registrar los resultados reales y realizar las pruebas funcionales de la impresora.
+
+No ejecutar `--update` como prueba de diagnóstico: es una operación modificadora y deliberadamente se detiene para intervención manual entre el flasheo de Manta y la instalación CB1.
