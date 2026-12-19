@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"
-trap 'rm -rf -- "$TMP"' EXIT
+trap 'sudo rm -rf -- "$TMP"' EXIT
 RUN_USER="${SUDO_USER:-${USER:-runner}}"
 RUN_GROUP="$(id -gn "$RUN_USER")"
 FIXTURE="$TMP/rootfs"
@@ -30,6 +30,9 @@ sudo env CI=true BACKUP_TEST_MODE=1 BACKUP_TEST_ROOT="$FIXTURE" \
   bash "$ROOT/scripts/backup_full.sh"
 
 DEST="$FIXTURE$HOME_VIRTUAL/backups/ender3-v2"
+# The backup script deliberately creates owner-only files as root; hand the
+# disposable fixture back to the CI user before inspecting it.
+sudo chown -R "$RUN_USER:$RUN_GROUP" "$DEST"
 mapfile -t ARCHIVES < <(find "$DEST" -maxdepth 1 -type f -name '*-full-backup-*.tar.gz' -print)
 [[ "${#ARCHIVES[@]}" -eq 1 ]]
 ARCHIVE="${ARCHIVES[0]}"
