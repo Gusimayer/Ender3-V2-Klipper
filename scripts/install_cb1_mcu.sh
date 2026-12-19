@@ -30,8 +30,9 @@ import sys
 
 policy = os.sched_getscheduler(0)
 parameters = os.sched_getparam(0)
+priority = os.sched_get_priority_max(os.SCHED_FIFO) // 2
 try:
-    os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(1))
+    os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(priority))
 except OSError as exc:
     print(f"SCHED_FIFO rechazado: errno={exc.errno}: {exc.strerror}", file=sys.stderr)
     sys.exit(1)
