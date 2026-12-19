@@ -310,7 +310,8 @@ install_cb1_phase() {
     bash "$FIRMWARE_MANAGER" --build cb1
     artifact="$(readlink -f "$FIRMWARE_ROOT/artifacts/cb1/current/klipper-mcu-cb1")"
     [[ -s "$artifact" && -x "$artifact" ]] || die "No se encuentra el ejecutable CB1 compilado."
-    bash "$CB1_INSTALLER" "$artifact"
+    # The installer explicitly requires EUID 0; keep the orchestrator itself unprivileged.
+    sudo bash "$CB1_INSTALLER" "$artifact"
     set_state COMPLETE
     echo "MANTENIMIENTO COMPLETADO. No se ha reiniciado el CB1."
     echo "Comprueba Mainsail, sensores, BLTouch y realiza las pruebas funcionales de forma supervisada."
