@@ -68,6 +68,7 @@ Este backup **no es una imagen completa de la microSD**, no contiene todos los p
 - `--update`: coordinador de fases con estado persistente en `~/klipper-firmware/update-state/phase`.
 - Se ejecuta como usuario normal; utiliza `sudo` únicamente en las operaciones privilegiadas.
 - Antes del backup, APT o firmware, comprueba como root que `SCHED_FIFO` funciona a la prioridad de Klipper y restaura la política anterior.
+- Vuelve a comprobar Klipper `READY`, MCU, servicios y estado de impresión después de APT y antes de cada compilación MCU; si la salud falla, conserva la fase y no prepara firmware.
 - Excluye `linux-image-vendor-sunxi64`, `linux-dtb-vendor-sunxi64`, `linux-u-boot-bigtreetech-cb1-vendor` y `armbian-firmware`.
 - Solo actualiza paquetes ya instalados, simula los cambios y cancela si APT propone eliminaciones o paquetes no autorizados.
 - No reinicia automáticamente el CB1 ni flashea automáticamente la Manta.
@@ -155,7 +156,7 @@ GitHub Actions ejecuta:
 - Pruebas de fases, reanudación, idempotencia, APT y rechazo temprano del orquestador.
 - Pruebas de backup, checksum y extracción desde fixtures.
 
-Estas pruebas usan mocks/fixtures. No validan el flasheo físico, una instalación real del firmware MCU, una pérdida de alimentación ni una impresión real.
+Estas pruebas usan mocks/fixtures. No validan el flasheo físico, una instalación real del firmware MCU, una pérdida de alimentación ni una impresión real. GitHub Actions #126 (commit `f9ec5f84`) completó correctamente la suite completa, incluida la prueba que simula la pérdida de salud tras APT y verifica que no se prepara firmware. Las actualizaciones documentales posteriores #127 y #128 también pasaron; la comprobación documental #129 estaba en curso al redactar esta revisión.
 
 **El flujo `--update` no se ha ejecutado en el CB1 operativo.** La última comprobación `--check` realizada antes de estas modificaciones no encontró paquetes APT elegibles; debe repetirse con la versión actual del repositorio. La validación en hardware del nuevo instalador y una impresión supervisada siguen pendientes. No declarar el actualizador listo para producción hasta que el CI de la revisión actual esté verde y se complete el protocolo de `VALIDACION-CONTROLADA.md`.
 
