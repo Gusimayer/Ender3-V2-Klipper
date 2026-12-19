@@ -86,7 +86,7 @@ if grep -q 'not found' <<< "$LDD_OUTPUT"; then
     die "El nuevo ejecutable tiene bibliotecas dinámicas ausentes: $LDD_OUTPUT"
 fi
 
-STAMP="$(date '+%Y%m%d-%H%M%S')"
+STAMP="$(date '+%Y%m%d-%H%M%S')-$"
 BACKUP="${BIN}.previous-${STAMP}"
 TMP="${BIN}.new.$$"
 install -m 755 "$SRC" "$TMP"
