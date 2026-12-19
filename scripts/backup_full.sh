@@ -30,7 +30,7 @@ else
 fi
 [[ -n "$BACKUP_HOME" && -d "$ROOT_PREFIX$BACKUP_HOME" ]] || fail "No se encontró el HOME de $BACKUP_USER."
 
-STAMP="$(date '+%Y%m%d-%H%M%S')"
+STAMP="$(date '+%Y%m%d-%H%M%S')-${BASHPID}"
 DEST_DIR="${ROOT_PREFIX}${BACKUP_HOME}/backups/ender3-v2"
 ARCHIVE="${DEST_DIR}/$(hostname -s)-full-backup-${STAMP}.tar.gz"
 PARTIAL="${ARCHIVE}.partial"
@@ -120,6 +120,7 @@ done
 # Store the manifest at a unique path inside the archive.
 cp "$MANIFEST" "$DEST_DIR/backup-manifest-$STAMP.txt"
 MANIFEST_COPY="$DEST_DIR/backup-manifest-$STAMP.txt"
+[[ ! -e "$MANIFEST_COPY" && ! -L "$MANIFEST_COPY" ]] || fail "El manifiesto de destino ya existe."
 chmod 600 "$MANIFEST_COPY"
 trap 'rm -f -- "$MANIFEST" "$PATHS_FILE" "$MANIFEST_COPY"; [[ ! -e "$PARTIAL" ]] || printf "AVISO: archivo parcial conservado: %s\n" "$PARTIAL" >&2' EXIT
 
