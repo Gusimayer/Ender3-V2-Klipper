@@ -302,6 +302,7 @@ ensure_profile() {
 prepare_manta_phase() {
     local artifact
     section "PREPARACIÓN FIRMWARE MANTA"
+    check_health 1
     ensure_profile manta
     bash "$FIRMWARE_MANAGER" --build manta
     artifact="$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/current/klipper-manta-stm32g0b1.bin")"
@@ -336,6 +337,7 @@ verify_manta_after_flash() {
 install_cb1_phase() {
     local artifact
     section "FIRMWARE MCU LINUX CB1"
+    check_health 1
     ensure_profile cb1
     bash "$FIRMWARE_MANAGER" --build cb1
     artifact="$(readlink -f "$FIRMWARE_ROOT/artifacts/cb1/current/klipper-mcu-cb1")"
