@@ -142,7 +142,7 @@ bash scripts/update_system.sh --update
 
 El script comprueba que la Manta vuelve a aparecer y que Klipper está `ready` y la impresora inactiva. Después solicita escribir exactamente `MANTA FLASHEADA` para dejar constancia de que realizaste el procedimiento físico. Esta confirmación, junto con la comunicación recuperada, **no identifica criptográficamente la versión del firmware**; es una verificación operativa con confirmación manual.
 
-A continuación prepara/compila el perfil Linux del CB1 y llama al instalador transaccional. Este vuelve a comprobar arquitectura, hash, servicios y estado de impresión y exige escribir exactamente `INSTALAR CB1 MCU`. Conserva el binario anterior con nombre versionado, verifica su SHA256 y usa sustitución atómica. Si falla la operación, el manejador de recuperación intenta restaurar el binario y arrancar ambos servicios; comprueba además que estén activos y que Moonraker vuelva a informar `ready`. Si alguna comprobación falla, muestra un diagnóstico crítico y conserva el backup para intervención manual. Esta recuperación no protege frente a pérdida de alimentación, `SIGKILL` ni fallos físicos. Si se cancela o falla, la fase se conserva para inspección y reintento; no se reinicia automáticamente el CB1.
+A continuación prepara/compila el perfil Linux del CB1 y llama al instalador transaccional mediante `sudo`; por eso el comando principal se sigue ejecutando como usuario normal y no debes anteponerle `sudo`. El instalador comprueba arquitectura, hash, servicios y estado de impresión y exige escribir exactamente `INSTALAR CB1 MCU`. Antes de detener servicios, prueba como root que el kernel permite establecer `SCHED_FIFO` y restaurar la política anterior. Si la prueba falla, cancela antes de tocar los servicios o el ejecutable. En este CB1 se resolvió la restricción del planificador con el parámetro de arranque `rt_group_sched=0`; el script no modifica parámetros de arranque ni intenta cambiar la configuración del kernel automáticamente. Conserva el binario anterior con nombre versionado, verifica su SHA256 y usa sustitución atómica. Después verifica que ambos servicios estén activos, que Moonraker informe `ready` y que la impresora siga inactiva. Si falla la operación, el manejador de recuperación intenta restaurar el binario y arrancar ambos servicios; comprueba además que estén activos y que Moonraker vuelva a informar `ready`. Si alguna comprobación falla, muestra un diagnóstico crítico y conserva el backup para intervención manual. Esta recuperación no protege frente a pérdida de alimentación, `SIGKILL` ni fallos físicos. Si se cancela o falla, la fase se conserva para inspección y reintento; no se reinicia automáticamente el CB1.
 
 **Si algo falla:** no borres `~/klipper-firmware/update-state/phase`, no edites su contenido a mano y no ejecutes comandos de compilación/flasheo alternativos para saltarte una fase. Guarda el error y solicita revisión. Si la fase figura como `COMPLETE`, una nueva ejecución no repite el ciclo.
 
@@ -218,13 +218,13 @@ No ejecutes el ejemplo sustituyendo el argumento por una ruta inventada: primero
 
 ### 5.3 Instalador de la MCU Linux del CB1
 
-El instalador requiere una ruta de artefacto CB1:
+El instalador requiere una ruta de artefacto CB1 y privilegios de root:
 
 ```bash
 sudo bash scripts/install_cb1_mcu.sh RUTA_DEL_EJECUTABLE_CB1
 ```
 
-Comprueba el binario, la arquitectura AArch64, el hash y el estado de Klipper/impresión; solicita escribir exactamente `INSTALAR CB1 MCU`. Conserva el ejecutable anterior e intenta restaurarlo si la verificación posterior falla.
+El orquestador `update_system.sh --update` ya lo invoca con `sudo`; no ejecutes el actualizador completo como root. El instalador comprueba que el proceso puede usar `SCHED_FIFO` y restaurar su política original antes de detener Klipper. Después valida el binario, la arquitectura AArch64, el hash y el estado de Klipper/impresión; solicita escribir exactamente `INSTALAR CB1 MCU`. Conserva el ejecutable anterior e intenta restaurarlo si falla la verificación posterior.
 
 Es una operación crítica: detiene y arranca servicios Klipper. No lo ejecutes hasta que el código haya superado revisión y pruebas de recuperación y se haya autorizado expresamente la instalación. No es un comando de diagnóstico.
 
@@ -252,7 +252,7 @@ Las actualizaciones de Klipper Host, Moonraker, Mainsail, Crowsnest, KlipperScre
 
 El actualizador APT gestiona paquetes del sistema operativo dentro de las exclusiones definidas en el propio script. El kernel, DTB, U-Boot y `armbian-firmware` se mantienen fuera del alcance de esta actualización conservadora.
 
-La implementación candidata de `update_system.sh --update` ya coordina APT, preparación Manta, pausa para flasheo manual, reanudación y actualización CB1 mediante estado persistente. Sigue en revisión y no se considera apta para producción hasta completar pruebas controladas de las rutas de fallo y recuperación.
+La implementación candidata de `update_system.sh --update` coordina APT, preparación Manta, pausa para flasheo manual, reanudación y actualización CB1 mediante estado persistente. Sigue en revisión; el CI automatizado no sustituye la validación controlada de APT, flasheo y recuperación en el hardware real.
 
 ## 8. Reglas de seguridad
 
