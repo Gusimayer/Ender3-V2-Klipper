@@ -102,17 +102,53 @@ bash scripts/diagnose.sh
 
 Genera un informe de solo lectura. No instala paquetes, no reinicia servicios ni flashea firmware. Revisa el informe antes de compartirlo: puede mostrar nombres de host, direcciones IP, rutas o información del sistema que prefieras mantener privada.
 
-### 4.3 Comprobación APT del actualizador actual
+### 4.3 Comprobación del actualizador
 
 ```bash
 bash scripts/update_system.sh --check
 ```
 
-En la implementación actual, `--check` comprueba la plataforma y el estado de Klipper/impresión y simula actualizaciones utilizando los índices APT ya almacenados. No ejecuta `apt-get update` ni instala paquetes. No necesita ejecutarse con `sudo`.
+Comprueba plataforma, servicios, estado Klipper/impresión y simula APT con la caché local. No actualiza índices, no instala paquetes, no compila y no modifica archivos.
 
-**Importante:** en esta rama, `update_system.sh` todavía es el actualizador conservador APT; aún no es el orquestador integral de las fases APT + Manta + CB1 descrito en el documento de diseño. No interpretes `--update` como una actualización completa del firmware.
+### 4.4 Actualización coordinada: una sola opción `--update`
 
-### 4.4 Copia de seguridad privilegiada independiente
+La opción `--update` es el punto de entrada para las fases gestionadas por este proyecto. Se ejecuta como usuario normal (no antepongas `sudo`):
+
+```bash
+bash scripts/update_system.sh --update
+```
+
+El procedimiento conserva su fase en `~/klipper-firmware/update-state/phase`. No borres ese archivo para intentar reanudar.
+
+**Primera ejecución:**
+1. Comprueba que se trata del CB1 previsto, que Klipper está `ready`, que las MCU responden y que no hay impresión activa o pausada.
+2. Crea y verifica el backup privilegiado.
+3. Actualiza los índices APT, simula los cambios y muestra los paquetes permitidos. Para instalar exige escribir exactamente `ACTUALIZAR APT`. Kernel, DTB, U-Boot y `armbian-firmware` están excluidos.
+4. Prepara o utiliza el perfil Manta, compila el firmware y crea la carpeta de staging con `firmware.bin`.
+5. Se detiene deliberadamente. No flashea la placa ni reinicia la impresora.
+
+**Intervención manual obligatoria:**
+1. Localiza la carpeta de staging que muestra el script bajo `~/klipper-firmware/artifacts/manta/sd-card-staging/`.
+2. Copia `firmware.bin` a la raíz de una microSD adecuada.
+3. Expulsa la tarjeta de forma segura, insértala en la Manta y realiza el ciclo de alimentación siguiendo el procedimiento de la placa.
+4. Espera a que el sistema arranque y Klipper vuelva a `READY`.
+
+**Segunda ejecución:**
+Vuelve a ejecutar exactamente el mismo comando:
+
+```bash
+bash scripts/update_system.sh --update
+```
+
+El script comprueba que la Manta vuelve a aparecer y que Klipper está `ready` y la impresora inactiva. Después solicita escribir exactamente `MANTA FLASHEADA` para dejar constancia de que realizaste el procedimiento físico. Esta confirmación, junto con la comunicación recuperada, **no identifica criptográficamente la versión del firmware**; es una verificación operativa con confirmación manual.
+
+A continuación prepara/compila el perfil Linux del CB1 y llama al instalador transaccional. Este vuelve a comprobar arquitectura, hash, servicios y estado de impresión y exige escribir exactamente `INSTALAR CB1 MCU`. Si se cancela o falla, la fase se conserva para inspección y reintento; no se reinicia automáticamente el CB1.
+
+**Si algo falla:** no borres `~/klipper-firmware/update-state/phase`, no edites su contenido a mano y no ejecutes comandos de compilación/flasheo alternativos para saltarte una fase. Guarda el error y solicita revisión. Si la fase figura como `COMPLETE`, una nueva ejecución no repite el ciclo.
+
+Las actualizaciones de Klipper Host, Moonraker, Mainsail, Crowsnest y KlipperScreen siguen haciéndose desde **Mainsail → Update Manager**; no se duplican aquí.
+
+### 4.5 Copia de seguridad privilegiada independiente
 
 El backup ampliado se puede invocar manualmente de esta forma:
 
@@ -204,7 +240,7 @@ Las actualizaciones de Klipper Host, Moonraker, Mainsail, Crowsnest, KlipperScre
 
 El actualizador APT gestiona paquetes del sistema operativo dentro de las exclusiones definidas en el propio script. El kernel, DTB, U-Boot y `armbian-firmware` se mantienen fuera del alcance de esta actualización conservadora.
 
-El diseño futuro prevé que un único `update_system.sh --update` coordine las fases que le corresponden, conserve el estado entre ejecuciones y se detenga para que el usuario flashee manualmente la Manta antes de continuar con la MCU CB1. **Esa integración aún no está terminada en esta rama.** Hasta que la guía se actualice y se publique una versión aprobada, no intentes reproducir manualmente esa secuencia en la impresora operativa.
+La implementación candidata de `update_system.sh --update` ya coordina APT, preparación Manta, pausa para flasheo manual, reanudación y actualización CB1 mediante estado persistente. Sigue en revisión y no se considera apta para producción hasta completar pruebas controladas de las rutas de fallo y recuperación.
 
 ## 8. Reglas de seguridad
 
