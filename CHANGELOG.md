@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-19 — Validación inicial de la impresora
+
+- Comprobadas correctamente las temperaturas en Mainsail.
+- Comprobado correctamente el BLTouch.
+- Ejecutado el homing general `G28`; finalizó correctamente.
+- Se mantiene pendiente la impresión supervisada y el resto de validaciones funcionales.
+
 ## 2026-12-19 — Actualización controlada de Klipper y servicios
 
 ### Klipper host
@@ -23,8 +30,9 @@
 
 ### Próximas validaciones
 - Confirmar despliegue de Mainsail 2.19.0.
-- Revisar temperaturas en Mainsail y estado del BLTouch.
-- Realizar homing y pruebas de movimiento controladas.
+- Completar pruebas de desplazamiento manual de X/Y/Z.
+- Confirmar ADXL345 y cámara.
+- Revisar macros heredadas.
 - Ejecutar una impresión supervisada antes de dar por cerrada la validación funcional.
 
 ## 2026-12-17 — Inspección V4L2 de la cámara
