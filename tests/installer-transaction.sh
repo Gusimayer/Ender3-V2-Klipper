@@ -50,9 +50,9 @@ MOCK_LDD
 chmod +x "$MOCK"/*
 init_case() {
   local dir="$1"
-  mkdir -p "$dir/state"
-  echo active > "$dir/state/klipper"
-  echo active > "$dir/state/klipper-mcu"
+  mkdir -p "$dir/state/services"
+  echo active > "$dir/state/services/klipper"
+  echo active > "$dir/state/services/klipper-mcu"
   printf 'OLD-KLIPPER-MCU\n' > "$dir/klipper_mcu"
   printf 'NEW-KLIPPER-MCU\n' > "$dir/new-artifact"
   chmod 755 "$dir/klipper_mcu" "$dir/new-artifact"
@@ -67,8 +67,8 @@ run_installer() {
 init_case "$TMP/success"
 run_installer "$TMP/success"
 cmp -s "$TMP/success/klipper_mcu" "$TMP/success/new-artifact"
-[[ "$(cat "$TMP/success/state/klipper")" == active ]]
-[[ "$(cat "$TMP/success/state/klipper-mcu")" == active ]]
+[[ "$(cat "$TMP/success/state/services/klipper")" == active ]]
+[[ "$(cat "$TMP/success/state/services/klipper-mcu")" == active ]]
 compgen -G "$TMP/success/klipper_mcu.previous-*" >/dev/null
 
 init_case "$TMP/rollback"
@@ -76,8 +76,8 @@ rc=0
 run_installer "$TMP/rollback" klipper >"$TMP/rollback/output.log" 2>&1 || rc=$?
 [[ "$rc" -ne 0 ]]
 printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/rollback/klipper_mcu"
-[[ "$(cat "$TMP/rollback/state/klipper")" == active ]]
-[[ "$(cat "$TMP/rollback/state/klipper-mcu")" == active ]]
+[[ "$(cat "$TMP/rollback/state/services/klipper")" == active ]]
+[[ "$(cat "$TMP/rollback/state/services/klipper-mcu")" == active ]]
 grep -q 'Binario anterior restaurado' "$TMP/rollback/output.log"
 
 echo "PASS: installer success and rollback simulations completed."
