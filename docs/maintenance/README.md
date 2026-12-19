@@ -70,7 +70,7 @@ No actualizar el firmware STM32 por simple diferencia de versión. Mantener sepa
 
 No se ejecutó una actualización general APT ni se cambió el kernel, DTB o U-Boot de la CB1. La auditoría encontró un conjunto amplio de paquetes actualizables, incluyendo componentes críticos del sistema; la simulación no se consideró autorización suficiente para aplicar una actualización masiva. El kernel observado continúa siendo `7.0.2-vendor-sunxi64`.
 
-El actualizador `scripts/update_system.sh` es un borrador conservador para paquetes Debian y no debe considerarse validado para esta instalación. Ejecutar inicialmente solo `--check`; revisar su simulación y las exclusiones antes de usar `--update`. Las actualizaciones del kernel/DTB/U-Boot y de `armbian-firmware` requieren un procedimiento independiente y recuperación probada.
+La implementación candidata de `scripts/update_system.sh --update` ya coordina APT, backup, preparación de firmware Manta, pausa para flasheo manual y continuación con la MCU Linux del CB1. Sigue en revisión: no ejecutarla en producción hasta validar las rutas de fallo y recuperación. Las actualizaciones del kernel/DTB/U-Boot y de `armbian-firmware` permanecen excluidas.
 
 ## Orden recomendado para futuras actualizaciones
 
@@ -122,4 +122,4 @@ No reiniciar ni detener servicios mientras se ejecuta una impresión.
 
 ## Futuro actualizador
 
-El actualizador automático solo se considerará listo cuando incluya detección de plataforma, estado Git limpio o tratamiento explícito de cambios, backup verificado, simulación revisable, autorización explícita, comprobaciones post-actualización y recuperación documentada. No debe flashear MCU ni actualizar kernel automáticamente.
+El actualizador candidato conserva el estado entre ejecuciones y no flashea automáticamente la Manta ni reinicia el CB1. Antes de declararlo listo requiere pruebas controladas de las rutas de fallo, interrupción y recuperación; ShellCheck y sintaxis Bash por sí solos no validan el comportamiento en hardware.
