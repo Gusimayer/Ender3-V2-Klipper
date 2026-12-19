@@ -224,7 +224,7 @@ except OSError as exc:
 
 print("SCHED_FIFO disponible a prioridad Klipper; política original restaurada.")
 ' 2>&1)" || die "El kernel/entorno no permite la planificación en tiempo real que necesita Klipper. Se cancela antes del backup, APT o firmware. Detalle: $output"
-    printf '%s\\n' "$output"
+    printf '%s\n' "$output"
 }
 
 apt_phase() {
