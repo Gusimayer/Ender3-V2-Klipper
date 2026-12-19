@@ -196,4 +196,35 @@ rc=0
 bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
 [[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_VERIFIED ]]
 
+# --check and an already-COMPLETE --update must not require git/make.
+NO_BUILD_BIN="$TMP/no-build-bin"
+mkdir -p "$NO_BUILD_BIN"
+for cmd in bash dirname dpkg df systemctl curl apt-get find awk timeout python3 sha256sum cat; do
+  target="$(command -v "$cmd")"
+  ln -s "$target" "$NO_BUILD_BIN/$cmd"
+done
+for cmd in dpkg df systemctl curl apt-get; do
+  ln -sf "$SCENARIO/mock-bin/$cmd" "$NO_BUILD_BIN/$cmd"
+done
+export HOME="$SCENARIO/home" FIRMWARE_ROOT="$SCENARIO/firmware-root" TEST_LOG="$SCENARIO/actions.log"
+env PATH="$NO_BUILD_BIN" CI=true UPDATE_SYSTEM_TEST_MODE=1 \
+  UPDATE_SYSTEM_OS_RELEASE_FILE="$SCENARIO/os-release" \
+  UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial" \
+  UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh" \
+  UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh" \
+  UPDATE_SYSTEM_MANTA_PREPARE="$SCENARIO/prepare-manta.sh" \
+  UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh" \
+  UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
+  HOME="$HOME" FIRMWARE_ROOT="$FIRMWARE_ROOT" \
+  /bin/bash "$ROOT/scripts/update_system.sh" --check >/dev/null
+env PATH="$NO_BUILD_BIN" CI=true UPDATE_SYSTEM_TEST_MODE=1 \
+  UPDATE_SYSTEM_OS_RELEASE_FILE="$SCENARIO/os-release" \
+  UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial" \
+  UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh" \
+  UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh" \
+  UPDATE_SYSTEM_MANTA_PREPARE="$SCENARIO/prepare-manta.sh" \
+  UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh" \
+  UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
+  HOME="$HOME" FIRMWARE_ROOT="$FIRMWARE_ROOT" \
+  /bin/bash "$ROOT/scripts/update_system.sh" --update >/dev/null
 echo "PASS: update_system success, resume, idempotency and injected failure tests completed."
