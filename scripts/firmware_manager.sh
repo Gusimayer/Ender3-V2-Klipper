@@ -176,6 +176,8 @@ build_profile() {
     version="$(git -C "$WT" describe --always --dirty)"
     stamp="$(date '+%Y%m%d-%H%M%S')-${BASHPID}"
     artifact_dir="$ART/$stamp-$version"
+    mkdir -p -- "$ART"
+    chmod 700 "$ART"
     [[ ! -e "$artifact_dir" && ! -L "$artifact_dir" ]] ||
         die "El directorio de artefacto ya existe; no se sobrescribirá: $artifact_dir"
     mkdir -m 700 -- "$artifact_dir"
