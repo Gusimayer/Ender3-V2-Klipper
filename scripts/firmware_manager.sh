@@ -89,7 +89,6 @@ ensure_worktree() {
         git -C "$KLIPPER_DIR" worktree add --detach "$WT" "$commit" ||
             die "No se pudo crear el worktree aislado."
     fi
-    printf '%s\n' "$commit" > "$META"
 }
 
 validate_config() {
@@ -193,11 +192,11 @@ build_profile() {
     sha256sum "$artifact_dir/$artifact_name" "$artifact_dir/.config" > "$artifact_dir/SHA256SUMS"
 
     # Promote current to previous only after the new artifact is complete.
-    if [[ -L "$ART/current" || -d "$ART/current" ]]; then
-        if [[ -e "$ART/current" ]]; then
-            rm -f "$ART/previous"
-            mv "$ART/current" "$ART/previous"
-        fi
+    if [[ -L "$ART/current" ]]; then
+        rm -f "$ART/previous"
+        mv "$ART/current" "$ART/previous"
+    elif [[ -e "$ART/current" ]]; then
+        die "ART/current existe y no es un enlace simbólico; no se sobrescribirá."
     fi
     ln -s "$artifact_dir" "$ART/current"
     echo "BUILD COMPLETADO: artefacto archivado; no instalado ni flasheado."
