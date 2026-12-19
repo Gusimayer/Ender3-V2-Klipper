@@ -87,7 +87,7 @@ Símbolos Kconfig confirmados en el árbol local: `CONFIG_MACH_STM32=y`, `CONFIG
 
 ## Backup y recuperación
 
-El backup actual cubre árboles de trabajo del usuario, pero no es una imagen completa del sistema. La versión ampliada deberá separar y documentar:
+Se ha añadido `scripts/backup_full.sh` como backup privilegiado previo a APT. Incluye datos/repositorios del usuario, el ejecutable `/usr/local/bin/klipper_mcu`, unidades systemd y configuración de sistema/red/arranque presente. El archivo queda con permisos privados porque puede contener credenciales. Verifica gzip, estructura tar y SHA256. No es una imagen de microSD ni demuestra por sí solo que la restauración haya sido probada. El backup anterior `backup.sh` se conserva como copia de datos de usuario. La versión ampliada deberá seguir documentando:
 
 1. Datos y configuración de la impresora.
 2. Repositorios y estado Git.
