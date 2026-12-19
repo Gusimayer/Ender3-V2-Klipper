@@ -8,10 +8,10 @@ set -Eeuo pipefail
 export LC_ALL=C
 umask 077
 
-BIN="/usr/local/bin/klipper_mcu"
-SERVICE_MCU="klipper-mcu"
-SERVICE_HOST="klipper"
-MOONRAKER="http://127.0.0.1:7125"
+BIN="${KLIPPER_MCU_BIN:-/usr/local/bin/klipper_mcu}"
+SERVICE_MCU="${KLIPPER_MCU_SERVICE:-klipper-mcu}"
+SERVICE_HOST="${KLIPPER_HOST_SERVICE:-klipper}"
+MOONRAKER="${MOONRAKER_URL:-http://127.0.0.1:7125}"
 TMP=""
 BACKUP=""
 OLD_HASH=""
