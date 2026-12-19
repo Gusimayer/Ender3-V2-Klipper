@@ -18,7 +18,7 @@ umask 077
 
 HOME_DIR="${HOME:-/home/biqu}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-BACKUP_SCRIPT="$SCRIPT_DIR/backup.sh"
+BACKUP_SCRIPT="$SCRIPT_DIR/backup_full.sh"
 
 PROTECTED_PACKAGES=(
     linux-image-vendor-sunxi64
@@ -210,8 +210,8 @@ run_update() {
     check_platform
     check_health
 
-    [[ -x "$BACKUP_SCRIPT" ]] ||
-        die "No se encuentra backup.sh ejecutable junto a este script: $BACKUP_SCRIPT"
+    [[ -f "$BACKUP_SCRIPT" ]] ||
+        die "No se encuentra backup_full.sh junto a este script: $BACKUP_SCRIPT"
 
     command -v sudo >/dev/null || die "sudo no está disponible."
     echo
@@ -219,8 +219,8 @@ run_update() {
     sudo -v
 
     section "COPIA DE SEGURIDAD"
-    "$BACKUP_SCRIPT"
-    echo "Backup terminado. Continuando con la actualización de índices APT..."
+    sudo bash "$BACKUP_SCRIPT"
+    echo "Backup privilegiado terminado y verificado. Continuando con la actualización de índices APT..."
 
     section "ACTUALIZACIÓN DE ÍNDICES APT"
     sudo apt-get update || die "apt-get update ha fallado. No se instalará nada."
