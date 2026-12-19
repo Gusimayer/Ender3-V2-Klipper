@@ -47,17 +47,18 @@ En el equipo se había registrado:
 
 La auditoría APT independiente ya realizada el 19-12-2026 no encontró paquetes elegibles: `0 upgraded, 0 newly installed, 0 to remove`; `armbian-plymouth-theme` quedó retenido. Esta auditoría se hizo con un script local distinto y **no equivale a ejecutar el `--check` del repositorio**.
 
-## 4. Bloqueo detectado antes de la primera prueba
+## 4. Identificación del CB1 mediante Device Tree
 
-El actualizador integral todavía valida la plataforma mediante:
-- `VERSION_CODENAME=trixie`;
-- `ID=bigtreetech-cb1` o `PRETTY_NAME` que contenga `BIGTREETECH-CB1`;
-- arquitectura `arm64`;
-- enlace serie Manta que coincida con `*stm32g0b1xx*`.
+La salida obtenida directamente en el CB1 confirma:
+- Modelo: `BigTreeTech CB1`.
+- Compatible: `bigtreetech,cb1` y `allwinner,sun50i-h616`.
+- El sistema operativo se identifica como Armbian (`ID=armbian`), no como la imagen vendor.
 
-El CB1 real informa `ID=armbian` y `PRETTY_NAME=Armbian 26.11.9 trixie`. Por tanto, con los datos actuales el `check_platform()` rechazará el sistema antes de ejecutar el diagnóstico. **No se debe debilitar la identificación aceptando únicamente el hostname.** Primero hay que confirmar el modelo/compatibilidad del Device Tree y adaptar la validación para aceptar la imagen Armbian del CB1 de forma verificable. Después se debe añadir un fixture CI específico para esa variante.
+Se ha adaptado `check_platform()` para aceptar el identificador de placa específico `bigtreetech,cb1` en `/proc/device-tree/compatible` o el modelo exacto `BigTreeTech CB1`, manteniendo Trixie, ARM64 y detección de la Manta como requisitos independientes. No se acepta el hostname ni el SoC H616 genérico como prueba suficiente.
 
-Comprobación pendiente en el CB1 (solo lectura):
+Se añadieron fixtures CI para comprobar:
+- Aceptación de Armbian cuando el Device Tree identifica explícitamente el CB1.
+- Rechazo de una placa H616 genérica sin identificador CB1.
 
 ```bash
 printf '%s\n' '--- Device Tree model ---'
@@ -77,15 +78,13 @@ Ya se comprobó:
 
 ## 6. Próximos pasos — orden obligatorio
 
-1. Confirmar la salida del Device Tree del CB1 con el comando de la sección 4.
-2. Corregir `check_platform()` para identificar de forma positiva el CB1 con Armbian y añadir pruebas CI para la detección positiva y negativa.
-3. Ejecutar y revisar CI verde.
-4. Copiar/actualizar el repositorio en el CB1 y ejecutar **solo**:
+1. Confirmar CI verde para la nueva validación de Device Tree.
+2. Obtener el repositorio de esta rama en el CB1 (no ejecutar el script homónimo de `~/migration-tools`) y ejecutar **solo**:
    `bash scripts/update_system.sh --check`.
-5. Revisar la salida completa. No ejecutar `--update` si falla una comprobación, si hay una impresión activa o si el estado real no coincide.
-6. Antes de cualquier operación modificadora, revisar el backup privilegiado, verificar su checksum y extracción y disponer de una copia externa. Revisar también el procedimiento de recuperación.
-7. Revisar y configurar por separado los perfiles Manta y CB1; compilar y verificar manifiestos, hashes y artefactos antes de cualquier instalación.
-8. Solo tras completar y aprobar las fases anteriores, realizar la validación controlada de APT, flasheo manual Manta e instalación CB1 descrita en `VALIDACION-CONTROLADA.md`.
+3. Revisar la salida completa. No ejecutar `--update` si falla una comprobación, si hay una impresión activa o si el estado real no coincide.
+4. Antes de cualquier operación modificadora, revisar el backup privilegiado, verificar su checksum y extracción y disponer de una copia externa. Revisar también el procedimiento de recuperación.
+5. Revisar y configurar por separado los perfiles Manta y CB1; compilar y verificar manifiestos, hashes y artefactos antes de cualquier instalación.
+6. Solo tras completar y aprobar las fases anteriores, realizar la validación controlada de APT, flasheo manual Manta e instalación CB1 descrita en `VALIDACION-CONTROLADA.md`.
 
 ## 7. Regla de registro
 
