@@ -69,7 +69,7 @@ init_dirs() {
 }
 
 check_source() {
-    [[ -d "$KLIPPER_DIR/.git" ]] || die "No se encuentra el repositorio Klipper: $KLIPPER_DIR"
+    [[ -e "$KLIPPER_DIR/.git" ]] || die "No se encuentra el repositorio Klipper: $KLIPPER_DIR"
     git -C "$KLIPPER_DIR" rev-parse --verify HEAD >/dev/null 2>&1 ||
         die "No se puede determinar el commit del repositorio Klipper."
     local dirty
