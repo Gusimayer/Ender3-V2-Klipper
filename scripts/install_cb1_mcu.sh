@@ -30,22 +30,31 @@ recover_on_exit() {
         echo "Interrupción/error durante la instalación: intentando dejar servicios y binario en estado recuperable." >&2
         systemctl stop "$SERVICE_HOST" "$SERVICE_MCU" >/dev/null 2>&1 || true
         if (( BIN_REPLACED == 1 )); then
-            if [[ -n "$BACKUP" && -f "$BACKUP" ]]; then
-                local restore_tmp="${BIN}.restore.$$"
-                if install -m 755 "$BACKUP" "$restore_tmp" &&
+            if [[ -n "$BACKUP" && -f "$BACKUP" ]] &&
+                [[ "$(sha256sum "$BACKUP" | awk '{print $1}')" == "$OLD_HASH" ]]; then
+                local restore_tmp
+                restore_tmp="$(mktemp "${BIN}.restore.XXXXXX")" || restore_tmp=""
+                if [[ -n "$restore_tmp" ]] &&
+                    install -m 755 "$BACKUP" "$restore_tmp" &&
                     [[ "$(sha256sum "$restore_tmp" | awk '{print $1}')" == "$OLD_HASH" ]] &&
                     mv -fT "$restore_tmp" "$BIN"; then
                     echo "Binario anterior restaurado desde: $BACKUP" >&2
                 else
-                    rm -f -- "$restore_tmp"
-                    echo "CRÍTICO: no se pudo restaurar automáticamente $BIN. El backup permanece en $BACKUP" >&2
+                    [[ -z "$restore_tmp" ]] || rm -f -- "$restore_tmp"
+                    echo "CRÍTICO: no se pudo restaurar automáticamente $BIN. El backup verificado permanece en $BACKUP" >&2
                 fi
             else
-                echo "CRÍTICO: falta el backup del binario anterior; no se ha podido restaurar." >&2
+                echo "CRÍTICO: falta el backup del binario anterior o su SHA256 no coincide; no se ha podido restaurar." >&2
             fi
         fi
         systemctl start "$SERVICE_MCU" >/dev/null 2>&1 || echo "AVISO: no arrancó $SERVICE_MCU." >&2
         systemctl start "$SERVICE_HOST" >/dev/null 2>&1 || echo "AVISO: no arrancó $SERVICE_HOST." >&2
+        if ! systemctl is-active --quiet "$SERVICE_MCU"; then
+            echo "CRÍTICO: $SERVICE_MCU no está activo tras la recuperación." >&2
+        fi
+        if ! systemctl is-active --quiet "$SERVICE_HOST"; then
+            echo "CRÍTICO: $SERVICE_HOST no está activo tras la recuperación." >&2
+        fi
     fi
     [[ -z "$TMP" ]] || rm -f -- "$TMP"
     exit "$rc"
