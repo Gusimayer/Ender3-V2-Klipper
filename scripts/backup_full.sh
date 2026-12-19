@@ -118,11 +118,11 @@ done
 } > "$MANIFEST"
 
 # Store the manifest at a unique path inside the archive.
-cp "$MANIFEST" "$DEST_DIR/backup-manifest-$STAMP.txt"
 MANIFEST_COPY="$DEST_DIR/backup-manifest-$STAMP.txt"
 [[ ! -e "$MANIFEST_COPY" && ! -L "$MANIFEST_COPY" ]] || fail "El manifiesto de destino ya existe."
+trap 'rm -f -- "$MANIFEST" "$PATHS_FILE" "$MANIFEST_COPY"; [[ ! -e "$PARTIAL" ]] || printf "AVISO: archivo parcial conservado: %s\\n" "$PARTIAL" >&2' EXIT
+cp "$MANIFEST" "$MANIFEST_COPY"
 chmod 600 "$MANIFEST_COPY"
-trap 'rm -f -- "$MANIFEST" "$PATHS_FILE" "$MANIFEST_COPY"; [[ ! -e "$PARTIAL" ]] || printf "AVISO: archivo parcial conservado: %s\n" "$PARTIAL" >&2' EXIT
 
 mapfile -t PATHS < "$PATHS_FILE"
 tar --create --gzip --file="$PARTIAL" --numeric-owner --acls --xattrs \
