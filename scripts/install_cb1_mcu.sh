@@ -88,7 +88,9 @@ fi
 
 STAMP="$(date '+%Y%m%d-%H%M%S')-$"
 BACKUP="${BIN}.previous-${STAMP}"
-TMP="${BIN}.new.$$"
+[[ ! -e "$BACKUP" && ! -L "$BACKUP" ]] || die "El destino del backup ya existe; no se sobrescribirá: $BACKUP"
+TMP="${BIN}.new.$"
+[[ ! -e "$TMP" && ! -L "$TMP" ]] || die "El temporal ya existe; no se sobrescribirá: $TMP"
 install -m 755 "$SRC" "$TMP"
 [[ "$(sha256sum "$TMP" | awk '{print $1}')" == "$NEW_HASH" ]] || die "El binario temporal no supera SHA256."
 
