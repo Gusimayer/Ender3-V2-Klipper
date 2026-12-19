@@ -80,6 +80,22 @@ El actualizador `scripts/update_system.sh` es un borrador conservador para paque
 6. Validar sensores/sonda y después realizar pruebas funcionales controladas.
 7. Registrar versiones reales y cualquier incidencia.
 
+## Perfiles de firmware MCU (en desarrollo)
+
+El gestor [firmware_manager.sh](../../scripts/firmware_manager.sh) mantiene worktrees independientes para la Manta STM32G0B1 y la MCU Linux del CB1. Cada perfil tiene su propio `.config` y su propio directorio de compilación, evitando que el cambio de arquitectura de una MCU sobrescriba el perfil de la otra o el `~/klipper/.config` activo.
+
+Comandos disponibles:
+
+```bash
+./scripts/firmware_manager.sh --status
+./scripts/firmware_manager.sh --configure manta
+./scripts/firmware_manager.sh --configure cb1
+./scripts/firmware_manager.sh --build manta
+./scripts/firmware_manager.sh --build cb1
+```
+
+La primera configuración abre `make menuconfig`; el perfil CB1 usa como semilla el `.config` histórico de `~/migration-backup/klipper/.config`, que debe revisarse. La compilación archiva el artefacto, la configuración, el commit y SHA256, con referencias `current` y `previous`. Este gestor **no flashea la Manta, no instala `klipper_mcu`, no reinicia servicios y no sustituye el actualizador integral**. Se encuentra en fase de revisión; no ejecutar en la impresora hasta completar validación estática y pruebas controladas.
+
 ## Servicios: comprobaciones útiles
 
 ```bash
