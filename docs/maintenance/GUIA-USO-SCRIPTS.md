@@ -142,7 +142,7 @@ bash scripts/update_system.sh --update
 
 El script comprueba que la Manta vuelve a aparecer y que Klipper está `ready` y la impresora inactiva. Después solicita escribir exactamente `MANTA FLASHEADA` para dejar constancia de que realizaste el procedimiento físico. Esta confirmación, junto con la comunicación recuperada, **no identifica criptográficamente la versión del firmware**; es una verificación operativa con confirmación manual.
 
-A continuación prepara/compila el perfil Linux del CB1 y llama al instalador transaccional. Este vuelve a comprobar arquitectura, hash, servicios y estado de impresión y exige escribir exactamente `INSTALAR CB1 MCU`. Si se cancela o falla, la fase se conserva para inspección y reintento; no se reinicia automáticamente el CB1.
+A continuación prepara/compila el perfil Linux del CB1 y llama al instalador transaccional. Este vuelve a comprobar arquitectura, hash, servicios y estado de impresión y exige escribir exactamente `INSTALAR CB1 MCU`. Conserva el binario anterior con nombre versionado, verifica su SHA256 y usa sustitución atómica. Si falla la operación, el manejador de recuperación intenta restaurar el binario y arrancar ambos servicios; comprueba además que estén activos y que Moonraker vuelva a informar `ready`. Si alguna comprobación falla, muestra un diagnóstico crítico y conserva el backup para intervención manual. Esta recuperación no protege frente a pérdida de alimentación, `SIGKILL` ni fallos físicos. Si se cancela o falla, la fase se conserva para inspección y reintento; no se reinicia automáticamente el CB1.
 
 **Si algo falla:** no borres `~/klipper-firmware/update-state/phase`, no edites su contenido a mano y no ejecutes comandos de compilación/flasheo alternativos para saltarte una fase. Guarda el error y solicita revisión. Si la fase figura como `COMPLETE`, una nueva ejecución no repite el ciclo.
 
@@ -174,7 +174,7 @@ Cuando existen, añade repositorios y configuración de Moonraker, Mainsail, Cro
 
 El CI prueba el checksum, los permisos, la estructura, la extracción del archivo y la comparación de varios ficheros de un sistema ficticio. También comprueba que el script rechaza un backup si falta el ejecutable MCU obligatorio. **No se ha probado una restauración completa del CB1 real ni una recuperación bare-metal.**
 
-El archivo y sus rutas pueden contener credenciales Wi-Fi, tokens y otros secretos. Conserva el backup en un lugar privado y no lo publiques ni lo adjuntes a incidencias públicas.
+El archivo y sus rutas pueden contener credenciales Wi-Fi, tokens y otros secretos. Conserva el backup en un lugar privado y no lo publiques ni lo adjuntes a incidencias públicas. El nombre del archivo, su manifiesto y el fichero lateral `.sha256` no se sobrescriben si ya existe un destino con ese nombre.
 
 No confundas este backup con una imagen completa de la microSD.
 
