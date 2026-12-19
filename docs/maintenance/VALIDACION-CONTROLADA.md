@@ -106,9 +106,10 @@ No realizar esta fase hasta que Manta haya superado todas las comprobaciones ant
 1. Confirmar que no hay impresión activa y Klipper está `READY`.
 2. Revisar el artefacto CB1, arquitectura AArch64, dependencias y SHA256.
 3. Confirmar que existe una copia externa del ejecutable anterior y de su checksum.
-4. Ejecutar el instalador CB1 por separado y leer la confirmación y los destinos antes de aceptar.
-5. Comprobar que `klipper-mcu` y `klipper` quedan activos y Moonraker devuelve `READY`.
-6. Revisar logs y probar sensores y funciones de la impresora de forma supervisada.
+4. Confirmar que el entorno permite `SCHED_FIFO`. El instalador realiza esta prueba como root y restaura la política anterior; si falla, debe detenerse antes de parar servicios o reemplazar el binario. En el CB1 validado, el parámetro `rt_group_sched=0` está presente en el arranque. El script no modifica el kernel ni sus parámetros.
+5. Ejecutar el instalador CB1 por separado y leer la confirmación y los destinos antes de aceptar. El orquestador lo invoca mediante `sudo`; si se ejecuta directamente, requiere `sudo bash scripts/install_cb1_mcu.sh RUTA_DEL_EJECUTABLE_CB1`.
+6. Comprobar que `klipper-mcu` y `klipper` quedan activos, Moonraker devuelve `READY` y `print_stats.state` continúa en estado inactivo.
+7. Revisar logs y probar sensores y funciones de la impresora de forma supervisada.
 
 El instalador intenta rollback ante errores detectados y señales INT/TERM. No puede garantizar recuperación ante pérdida de alimentación, SIGKILL, fallo del almacenamiento o daño físico.
 
