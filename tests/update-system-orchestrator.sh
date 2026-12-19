@@ -45,7 +45,7 @@ cat > "$SCENARIO/mock-bin/apt-get" <<'MOCK'
 #!/usr/bin/env bash
 printf 'APT %s\n' "$*" >> "$TEST_LOG"
 case "$*" in
-  update) exit 0 ;;
+  update) [[ "${MOCK_APT_UPDATE_FAIL:-0}" != 1 ]] || exit 31; exit 0 ;;
   '-s upgrade')
     printf 'Inst curl [1.0] (2.0 repo)\n'
     printf 'Inst armbian-firmware [1.0] (2.0 repo)\n'
@@ -101,12 +101,12 @@ MOCK
 cat > "$SCENARIO/prepare-manta.sh" <<'MOCK'
 #!/usr/bin/env bash
 printf 'PREPARE_MANTA %s\n' "$1" >> "$TEST_LOG"
-[[ -s "$1" ]]
+[[ "${MOCK_PREPARE_FAIL:-0}" != 1 && -s "$1" ]]
 MOCK
 cat > "$SCENARIO/install-cb1.sh" <<'MOCK'
 #!/usr/bin/env bash
 printf 'INSTALL_CB1 %s\n' "$1" >> "$TEST_LOG"
-[[ -x "$1" ]]
+[[ "${MOCK_INSTALL_FAIL:-0}" != 1 && -x "$1" ]]
 MOCK
 chmod +x "$SCENARIO/"*.sh
 
@@ -157,4 +157,43 @@ bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=
 grep -q '^BACKUP$' "$TEST_LOG"
 ! grep -q '^APT update$' "$TEST_LOG"
 
-echo "PASS: update_system phase, resume, idempotency and backup-failure tests completed."
+
+# APT failure must leave START (no phase file) and must not build Manta.
+FAIL_APT="$TMP/apt-failure"
+mkdir -p "$FAIL_APT/home" "$FAIL_APT/firmware-root/profiles/manta-stm32g0b1" "$FAIL_APT/firmware-root/profiles/cb1-linux"
+export HOME="$FAIL_APT/home" FIRMWARE_ROOT="$FAIL_APT/firmware-root" TEST_LOG="$FAIL_APT/actions.log"
+export MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=1
+rc=0
+bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
+[[ "$rc" -ne 0 && ! -e "$FIRMWARE_ROOT/update-state/phase" ]]
+! grep -q '^FIRMWARE_MANAGER ' "$TEST_LOG"
+
+# Manta build and SD-staging failures must retain APT_COMPLETED for safe retry.
+for failure in manager staging; do
+  FAIL_DIR="$TMP/manta-$failure"
+  mkdir -p "$FAIL_DIR/home" "$FAIL_DIR/firmware-root/profiles/manta-stm32g0b1" "$FAIL_DIR/firmware-root/profiles/cb1-linux"
+  export HOME="$FAIL_DIR/home" FIRMWARE_ROOT="$FAIL_DIR/firmware-root" TEST_LOG="$FAIL_DIR/actions.log"
+  mkdir -p "$FIRMWARE_ROOT/update-state"
+  printf 'APT_COMPLETED\n' > "$FIRMWARE_ROOT/update-state/phase"
+  export MOCK_APT_UPDATE_FAIL=0 MOCK_MANAGER_FAIL= MOCK_PREPARE_FAIL=0
+  if [[ "$failure" == manager ]]; then export MOCK_MANAGER_FAIL=manta; else export MOCK_PREPARE_FAIL=1; fi
+  rc=0
+  bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
+  [[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_COMPLETED ]]
+done
+
+# CB1 installer failure must retain MANTA_VERIFIED; it must not claim COMPLETE.
+FAIL_CB1="$TMP/cb1-failure"
+mkdir -p "$FAIL_CB1/home" "$FAIL_CB1/firmware-root/profiles/manta-stm32g0b1" "$FAIL_CB1/firmware-root/profiles/cb1-linux"
+export HOME="$FAIL_CB1/home" FIRMWARE_ROOT="$FAIL_CB1/firmware-root" TEST_LOG="$FAIL_CB1/actions.log"
+mkdir -p "$FIRMWARE_ROOT/update-state" "$FIRMWARE_ROOT/artifacts/cb1/build" "$FIRMWARE_ROOT/artifacts/cb1"
+printf 'MANTA_VERIFIED\n' > "$FIRMWARE_ROOT/update-state/phase"
+printf 'fake cb1 executable\n' > "$FIRMWARE_ROOT/artifacts/cb1/build/klipper-mcu-cb1"
+chmod 700 "$FIRMWARE_ROOT/artifacts/cb1/build/klipper-mcu-cb1"
+ln -s "$FIRMWARE_ROOT/artifacts/cb1/build" "$FIRMWARE_ROOT/artifacts/cb1/current"
+export MOCK_MANAGER_FAIL= MOCK_PREPARE_FAIL=0 MOCK_INSTALL_FAIL=1
+rc=0
+bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
+[[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_VERIFIED ]]
+
+echo "PASS: update_system success, resume, idempotency and injected failure tests completed."
