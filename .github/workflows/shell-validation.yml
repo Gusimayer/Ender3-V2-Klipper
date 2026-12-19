@@ -35,6 +35,9 @@ jobs:
       - name: Safe CLI smoke tests
         run: bash tests/shell-smoke.sh
 
+      - name: Mocked CB1 installer transaction tests
+        run: bash tests/installer-transaction.sh
+
       - name: ShellCheck errors
         run: |
           find scripts -type f -name '*.sh' -print0 |
