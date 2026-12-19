@@ -96,6 +96,16 @@ Comandos disponibles:
 
 La primera configuración abre `make menuconfig`; el perfil CB1 usa como semilla el `.config` histórico de `~/migration-backup/klipper/.config`, que debe revisarse. La compilación archiva el artefacto, la configuración, el commit y SHA256, con referencias `current` y `previous`. Este gestor **no flashea la Manta, no instala `klipper_mcu`, no reinicia servicios y no sustituye el actualizador integral**. Se encuentra en fase de revisión; no ejecutar en la impresora hasta completar validación estática y pruebas controladas.
 
+## Preparación e instalación de firmware MCU (en desarrollo)
+
+El flujo se ha separado en tres herramientas para que compilar no implique instalar:
+
+1. [firmware_manager.sh](../../scripts/firmware_manager.sh): configura y compila cada perfil aislado.
+2. [prepare_manta_sd.sh](../../scripts/prepare_manta_sd.sh): crea una carpeta de preparación con el nombre exacto `firmware.bin` y verifica la copia. El usuario copia manualmente ese archivo a la raíz de la microSD y realiza el ciclo de alimentación.
+3. [install_cb1_mcu.sh](../../scripts/install_cb1_mcu.sh): instalador explícito del ejecutable Linux CB1. Verifica arquitectura AArch64, SHA256, estado Klipper y ausencia de impresión; conserva el ejecutable anterior, detiene los servicios en orden, sustituye atómicamente y comprueba la reconexión. Si la comprobación falla, restaura el binario previo e intenta recuperar los servicios.
+
+El instalador CB1 es una herramienta independiente y **no se ejecuta desde el gestor de compilación ni desde APT**. Exige confirmación escrita. No reinicia el sistema. Antes de usar cualquiera de estas herramientas en el equipo real deben completarse la revisión del código, los tests de ShellCheck y una prueba de recuperación controlada. No ejecutar todavía sobre la impresora operativa.
+
 ## Servicios: comprobaciones útiles
 
 ```bash
