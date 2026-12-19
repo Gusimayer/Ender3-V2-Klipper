@@ -73,7 +73,9 @@ El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), 
 - No flashea automáticamente la Manta: prepara el archivo para microSD y se detiene para intervención manual.
 - La fase CB1 instala el ejecutable Linux MCU mediante el instalador transaccional, con confirmación independiente.
 - El actualizador se ejecuta como usuario normal y eleva privilegios con `sudo` solo en las operaciones que lo necesitan, incluida la instalación de la MCU CB1.
-- Antes de detener servicios, el instalador comprueba que el kernel permite `SCHED_FIFO`; si la prueba falla, cancela sin sustituir el ejecutable ni detener Klipper.
+- Antes del backup, APT o firmware, comprueba como root que el kernel permite `SCHED_FIFO` a la prioridad que usa Klipper; si falla, cancela sin modificar el sistema.
+- Después de APT y antes de cada compilación MCU, vuelve a comprobar Klipper `READY`, comunicación MCU, servicios y estado de impresión.
+- El instalador repite la prueba `SCHED_FIFO` antes de detener servicios y cancela sin sustituir el ejecutable si falla.
 - No reinicia automáticamente el CB1.
 
 La implementación candidata de `--update` coordina APT, backup, compilación/preparación Manta, pausa para flasheo manual, reanudación y actualización CB1. El estado se conserva en `~/klipper-firmware/update-state/phase`. Sigue en revisión y no debe ejecutarse en la impresora operativa hasta completar pruebas controladas de fallo y recuperación. Consulta la guía completa para el procedimiento y sus límites.
