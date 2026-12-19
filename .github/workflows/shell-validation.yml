@@ -38,6 +38,9 @@ jobs:
       - name: Mocked CB1 installer transaction tests
         run: bash tests/installer-transaction.sh
 
+      - name: Manta SD staging tests
+        run: bash tests/prepare-manta-staging.sh
+
       - name: ShellCheck errors
         run: |
           find scripts -type f -name '*.sh' -print0 |
