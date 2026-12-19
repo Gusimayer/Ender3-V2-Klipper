@@ -46,7 +46,7 @@ La implementación debe documentar que el firmware compilado se entrega para ins
 
 ## Perfiles de compilación independientes
 
-Directorio de trabajo previsto: `~/klipper-firmware/`.
+Directorio de trabajo previsto: `~/klipper-firmware/`. Se ha añadido `scripts/firmware_manager.sh` como gestor aislado de perfiles. Crea un worktree Git independiente por MCU para que cada una tenga su propio `.config` y directorio `out/`; nunca usa el `.config` ni el `out/` activos de `~/klipper`.
 
 - `profiles/manta-stm32g0b1/.config`
 - `profiles/cb1-linux/.config`
@@ -54,7 +54,7 @@ Directorio de trabajo previsto: `~/klipper-firmware/`.
 - `artifacts/cb1/current/` y `artifacts/cb1/previous/`
 - `manifests/`
 
-Cada perfil se restaura explícitamente antes de compilar. Nunca se comparte el `~/klipper/.config` activo como almacenamiento de ambos perfiles.
+Cada perfil se configura con `--configure manta|cb1`, que abre `make menuconfig`, valida las opciones obligatorias y guarda el `.config` separado. `--build manta|cb1` restaura esa configuración en su worktree, compila y archiva artefacto, `.config`, commit de origen, versión y SHA256. El gestor mantiene enlaces `current` y `previous`. No flashea, no instala el ejecutable CB1, no reinicia servicios ni modifica los binarios activos. Nunca se comparte el `~/klipper/.config` activo como almacenamiento de ambos perfiles.
 
 ### Perfil CB1 recuperado
 
