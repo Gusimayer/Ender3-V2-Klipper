@@ -65,7 +65,8 @@ run_installer() {
     bash "$ROOT/scripts/install_cb1_mcu.sh" "$dir/new-artifact"
 }
 init_case "$TMP/success"
-run_installer "$TMP/success"
+run_installer "$TMP/success" >"$TMP/success/output.log"
+grep -Eq 'Respaldo de rollback previsto: .+previous-[0-9]{8}-[0-9]{6}-[0-9]+' "$TMP/success/output.log" || { cat "$TMP/success/output.log" >&2; echo "FAIL: rollback backup name lacks a numeric PID suffix." >&2; exit 1; }
 cmp -s "$TMP/success/klipper_mcu" "$TMP/success/new-artifact"
 [[ "$(cat "$TMP/success/state/services/klipper")" == active ]]
 [[ "$(cat "$TMP/success/state/services/klipper-mcu")" == active ]]
