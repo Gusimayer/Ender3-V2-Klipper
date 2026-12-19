@@ -44,6 +44,9 @@ jobs:
       - name: Isolated firmware manager build tests
         run: bash tests/firmware-manager-build.sh
 
+      - name: Update orchestrator phase tests
+        run: bash tests/update-system-orchestrator.sh
+
       - name: ShellCheck errors
         run: |
           find scripts -type f -name '*.sh' -print0 |
