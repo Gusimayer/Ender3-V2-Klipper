@@ -56,7 +56,7 @@ Descarga ambos scripts en el mismo directorio y ejecútalo desde allí:
 ./update_system.sh --update
 ```
 
-El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), actualiza los índices APT, vuelve a simular las actualizaciones y exige escribir `ACTUALIZAR` antes de instalar.
+El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), actualiza los índices APT, vuelve a simular las actualizaciones y exige escribir exactamente `ACTUALIZAR APT` antes de instalar. Después requiere confirmación manual `MANTA FLASHEADA` y `INSTALAR CB1 MCU` en sus respectivas fases.
 
 ### Exclusiones y límites de seguridad
 
@@ -70,6 +70,6 @@ El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), 
   que no estaban en la lista autorizada.
 - No ejecuta `full-upgrade` ni `dist-upgrade`.
 - No actualiza Klipper, Moonraker ni componentes Git.
-- No flashea la Manta, no cambia el firmware del CB1 y no reinicia.
+- No flashea automáticamente la Manta: prepara el archivo para microSD y se detiene para intervención manual.\n- La fase CB1 instala el ejecutable Linux MCU mediante el instalador transaccional, con confirmación independiente.\n- No reinicia automáticamente el CB1.
 
 La implementación candidata de `--update` coordina APT, backup, compilación/preparación Manta, pausa para flasheo manual, reanudación y actualización CB1. El estado se conserva en `~/klipper-firmware/update-state/phase`. Sigue en revisión y no debe ejecutarse en la impresora operativa hasta completar pruebas controladas de fallo y recuperación. Consulta la guía completa para el procedimiento y sus límites.
