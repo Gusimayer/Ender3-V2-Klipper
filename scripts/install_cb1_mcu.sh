@@ -23,6 +23,7 @@ command -v systemctl >/dev/null || die "systemctl no disponible."
 command -v sha256sum >/dev/null || die "sha256sum no disponible."
 command -v curl >/dev/null || die "curl no disponible."
 command -v python3 >/dev/null || die "python3 no disponible."
+command -v file >/dev/null || die "file no disponible."
 
 systemctl is-active --quiet "$SERVICE_MCU" || die "$SERVICE_MCU no está activo."
 systemctl is-active --quiet "$SERVICE_HOST" || die "$SERVICE_HOST no está activo."
@@ -44,7 +45,9 @@ BACKUP="${BIN}.previous-${STAMP}"
 TMP="${BIN}.new.$$"
 install -m 755 "$SRC" "$TMP"
 [[ "$(sha256sum "$TMP" | awk '{print $1}')" == "$NEW_HASH" ]] || die "El binario temporal no supera SHA256."
-file "$TMP" 2>/dev/null | grep -q 'ELF' || die "El artefacto no parece un ejecutable ELF."
+FILE_INFO="$(file "$TMP" 2>/dev/null)" || die "No se pudo identificar el artefacto."
+grep -q 'ELF' <<< "$FILE_INFO" || die "El artefacto no parece un ejecutable ELF."
+grep -qi 'ARM aarch64' <<< "$FILE_INFO" || die "El artefacto no es ELF ARM64/AArch64 para el CB1."
 ldd "$TMP" >/dev/null 2>&1 || {
     if ldd "$TMP" 2>&1 | grep -q 'not found'; then
         rm -f "$TMP"
