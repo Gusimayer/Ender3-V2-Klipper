@@ -42,7 +42,7 @@ El método previsto inicialmente es microSD, documentado por BIGTREETECH para Ma
 - El script no interpreta el mero cambio de nombre a `FIRMWARE.CUR` como prueba suficiente de éxito.
 - La reanudación exige comprobar que el MCU STM32G0B1 vuelve a aparecer y que Klipper informa de estado `ready`.
 
-La implementación debe documentar que el firmware compilado se entrega para instalación; no automatiza el acceso físico a la tarjeta ni el reinicio.
+La implementación debe documentar que el firmware compilado se entrega para instalación; no automatiza el acceso físico a la tarjeta ni el reinicio. La tarjeta debe contener `firmware.bin` en su raíz; el usuario realiza el ciclo de alimentación manual.
 
 ## Perfiles de compilación independientes
 
@@ -83,7 +83,7 @@ Parámetros confirmados por el usuario y la documentación consultada:
 - Cristal externo de 8 MHz.
 - USB PA11/PA12.
 
-El perfil completo aún debe generarse y validarse con la versión concreta del árbol Klipper instalado. No se debe fabricar un `.config` completo a partir de estos parámetros parciales ni asumir opciones no verificadas.
+Símbolos Kconfig confirmados en el árbol local: `CONFIG_MACH_STM32=y`, `CONFIG_MACH_STM32G0B1=y`, `CONFIG_STM32_FLASH_START_2000=y`, `CONFIG_STM32_CLOCK_REF_8M=y` y `CONFIG_STM32_USB_PA11_PA12=y`. El `.config` completo debe generarse con la revisión local mediante Kconfig y validarse antes de compilar; no se debe fabricar manualmente ni asumir valores adicionales.
 
 ## Backup y recuperación
 
@@ -147,7 +147,7 @@ El script puede comprobar automáticamente los estados de software y comunicaci�
 
 ## Datos pendientes antes de implementar los perfiles
 
-- Confirmar todos los símbolos exactos del perfil STM32G0B1 en el Kconfig de la revisión local de Klipper.
+- Confirmación Kconfig local completada para STM32G0B1: `MACH_STM32G0B1`, `STM32_FLASH_START_2000`, `STM32_CLOCK_REF_8M` y `STM32_USB_PA11_PA12`. La referencia de 8 MHz se expresa mediante `CONFIG_STM32_CLOCK_REF_8M=y`; `CLOCK_REF_FREQ` se deriva como 8000000. No confundir la referencia externa con `CONFIG_CLOCK_FREQ` (frecuencia de CPU).
 - Definir una forma fiable de detectar impresión activa y estado `ready` mediante Moonraker.
 - Definir los paths y permisos exactos para la tarjeta microSD si se decide automatizar la copia; la transferencia física seguirá siendo manual.
 - Comprobar si la MCU Linux CB1 puede actualizarse con seguridad sin reiniciar todo el sistema y cómo se reiniciará solo `klipper-mcu` tras sustituir el ejecutable.
