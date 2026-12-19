@@ -46,7 +46,7 @@ ARCHIVE="${ARCHIVES[0]}"
 )
 gzip -t "$ARCHIVE"
 tar -tzf "$ARCHIVE" > "$TMP/archive.list"
-grep -Eq "^home/${RUN_USER}/backups/ender3-v2/backup-manifest-[0-9]{8}-[0-9]{6}-[0-9]+\.txt$" "$TMP/archive.list"
+grep -Eq "^backup-manifest-[0-9]{8}-[0-9]{6}-[0-9]+\.txt$" "$TMP/archive.list"
 grep -Fxq 'usr/local/bin/klipper_mcu' "$TMP/archive.list"
 grep -Fxq 'etc/systemd/system/klipper-mcu.service' "$TMP/archive.list"
 
