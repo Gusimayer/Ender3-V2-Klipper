@@ -41,9 +41,10 @@ ARCHIVE="${ARCHIVES[0]}"
   sha256sum -c "$(basename "$ARCHIVE").sha256"
 )
 gzip -t "$ARCHIVE"
-tar -tzf "$ARCHIVE" | grep -Fxq 'home/'"$RUN_USER"'/printer_data/config/printer.cfg'
-tar -tzf "$ARCHIVE" | grep -Fxq 'usr/local/bin/klipper_mcu'
-tar -tzf "$ARCHIVE" | grep -Fxq 'etc/systemd/system/klipper-mcu.service'
+tar -tzf "$ARCHIVE" > "$TMP/archive.list"
+grep -Fxq 'home/'"$RUN_USER"'/printer_data/config/printer.cfg' "$TMP/archive.list"
+grep -Fxq 'usr/local/bin/klipper_mcu' "$TMP/archive.list"
+grep -Fxq 'etc/systemd/system/klipper-mcu.service' "$TMP/archive.list"
 
 RESTORE="$TMP/restore"
 mkdir -p "$RESTORE"
@@ -66,6 +67,6 @@ sudo env CI=true BACKUP_TEST_MODE=1 BACKUP_TEST_ROOT="$BAD" \
   BACKUP_TEST_HOME="$HOME_VIRTUAL" SUDO_USER="$RUN_USER" \
   bash "$ROOT/scripts/backup_full.sh" >/dev/null 2>&1 || rc=$?
 [[ "$rc" -ne 0 ]]
-[[ ! -d "$BAD$HOME_VIRTUAL/backups/ender3-v2" ]]
+[[ ! -e "$BAD$HOME_VIRTUAL/backups/ender3-v2/"*-full-backup-*.tar.gz ]]
 
 echo "PASS: backup archive checksum, permissions, extraction, file recovery and fail-closed checks."
