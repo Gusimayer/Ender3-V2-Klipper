@@ -195,14 +195,22 @@ build_profile() {
     chmod 600 "$artifact_dir/manifest.txt"
     sha256sum "$artifact_dir/$artifact_name" "$artifact_dir/.config" > "$artifact_dir/SHA256SUMS"
 
-    # Promote current to previous only after the new artifact is complete.
+    # Promote links atomically. Never delete the previous pointer before
+    # the replacement symlink has been created successfully.
+    local previous_tmp="$ART/.previous.${BASHPID}"
+    local current_tmp="$ART/.current.${BASHPID}"
     if [[ -L "$ART/current" ]]; then
-        rm -f "$ART/previous"
-        mv "$ART/current" "$ART/previous"
+        ln -s "$(readlink "$ART/current")" "$previous_tmp" ||
+            die "No se pudo preparar el enlace previous."
+        mv -Tf "$previous_tmp" "$ART/previous" ||
+            die "No se pudo promover el artefacto anterior a previous."
     elif [[ -e "$ART/current" ]]; then
         die "ART/current existe y no es un enlace simbólico; no se sobrescribirá."
     fi
-    ln -s "$artifact_dir" "$ART/current"
+    ln -s "$artifact_dir" "$current_tmp" ||
+        die "No se pudo preparar el enlace current."
+    mv -Tf "$current_tmp" "$ART/current" ||
+        die "No se pudo promover el nuevo artefacto a current."
     echo "BUILD COMPLETADO: artefacto archivado; no instalado ni flasheado."
     printf 'Artefacto: %s\n' "$artifact_dir/$artifact_name"
     cat "$artifact_dir/manifest.txt"
