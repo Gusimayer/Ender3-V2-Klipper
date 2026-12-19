@@ -38,6 +38,10 @@ Las dos MCU continuaron conectadas:
 
 No se actualizó el firmware de ninguna MCU en esta fase. La comunicación activa con el host v0.14 se verificó; esto no sustituye a la validación funcional de movimiento, homing o sonda.
 
+## Validación funcional inicial
+
+Se comprobaron correctamente las temperaturas mostradas en Mainsail y el funcionamiento del BLTouch. El comando de homing general `G28` finalizó correctamente. La impresión supervisada y otras pruebas funcionales siguen pendientes.
+
 ## Archivos heredados y componentes
 
 | Archivo | Estado |
@@ -80,4 +84,4 @@ El fragmento de registro del 19 de diciembre de 2026 mostró:
 - Bytes inválidos: 0 en ambas MCU en las estadísticas revisadas.
 - Retransmisiones contabilizadas: 9 en Manta y 0 en CB1 en el intervalo mostrado.
 
-Esto acredita carga de configuración y comunicación básica. No sustituye a las pruebas funcionales de movimiento, homing, BLTouch, calentamiento o impresión.
+Esto acredita carga de configuración y comunicación básica. No sustituye a las pruebas funcionales completas de impresión.
