@@ -124,9 +124,10 @@ El procedimiento conserva su fase en `~/klipper-firmware/update-state/phase`. No
 1. Comprueba que se trata del CB1 previsto, que Klipper está `ready`, que las MCU responden y que no hay impresión activa o pausada.
 2. Solicita `sudo` y comprueba que el kernel permite `SCHED_FIFO` a la prioridad que usa Klipper; la prueba restaura la política original. Si falla, cancela antes del backup, APT o firmware.
 3. Crea y verifica el backup privilegiado.
-3. Actualiza los índices APT, simula los cambios y muestra los paquetes permitidos. Para instalar exige escribir exactamente `ACTUALIZAR APT`. Kernel, DTB, U-Boot y `armbian-firmware` están excluidos.
-4. Prepara o utiliza el perfil Manta, compila el firmware y crea la carpeta de staging con `firmware.bin`.
-5. Se detiene deliberadamente. No flashea la placa ni reinicia la impresora.
+4. Actualiza los índices APT, simula los cambios y muestra los paquetes permitidos. Para instalar exige escribir exactamente `ACTUALIZAR APT`. Kernel, DTB, U-Boot y `armbian-firmware` están excluidos.
+5. Vuelve a comprobar que Klipper, las MCU y el estado de impresión siguen sanos tras APT. Si falla, conserva la fase `APT_COMPLETED` y no compila ni prepara firmware.
+6. Prepara o utiliza el perfil Manta, compila el firmware y crea la carpeta de staging con `firmware.bin`.
+7. Se detiene deliberadamente. No flashea la placa ni reinicia la impresora.
 
 **Intervención manual obligatoria:**
 1. Localiza la carpeta de staging que muestra el script bajo `~/klipper-firmware/artifacts/manta/sd-card-staging/`.
