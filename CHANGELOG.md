@@ -4,6 +4,7 @@
 
 - Corregido el orquestador: ahora eleva privilegios con `sudo` al invocar el instalador de la MCU Linux CB1, sin exigir ejecutar todo `update_system.sh` como root.
 - Añadida una comprobación previa real de `SCHED_FIFO` al comienzo del ciclo `--update`, antes del backup, APT o firmware, y repetida por el instalador CB1 justo antes de cambiar el ejecutable. La prueba restaura la política original y cancela sin tocar servicios ni binarios si falla.
+- Añadida comprobación de salud de Klipper, las MCU y el estado de impresión después de APT y antes de cada etapa de compilación MCU. Si APT deja la impresora fuera de `ready`, el ciclo se detiene antes de preparar o instalar firmware.
 - Añadida una comprobación posterior de `print_stats.state`; el instalador solo declara éxito si la impresora sigue inactiva y Klipper devuelve `ready`.
 - Ampliadas las pruebas simuladas para cubrir el rechazo de `SCHED_FIFO` y verificar que el orquestador invoca el instalador con `sudo`.
 - Actualizada la documentación de ejecución, privilegios y validación.
