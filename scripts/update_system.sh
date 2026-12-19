@@ -196,8 +196,12 @@ apt_phase() {
         local answer
         read -r -p "Escribe exactamente ACTUALIZAR APT para instalar solo esos paquetes: " answer
         [[ "$answer" == "ACTUALIZAR APT" ]] || die "Actualización APT cancelada."
+        # Persist an in-progress marker before touching dpkg. If power or the
+        # process is interrupted, the next run must stop for manual recovery
+        # instead of blindly retrying a possibly partial package transaction.
+        set_state APT_INSTALLING
         sudo apt-get --only-upgrade install "${eligible[@]}" ||
-            die "APT falló durante la instalación."
+            die "APT falló durante la instalación; la fase queda en APT_INSTALLING para revisión manual."
     else
         echo "No hay paquetes APT elegibles."
     fi
@@ -302,6 +306,9 @@ run_check() {
 run_update() {
     local phase
     phase="$(get_state)"
+    if [[ "$phase" == APT_INSTALLING ]]; then
+        die "La ejecución anterior se interrumpió durante la transacción APT. No se reintentará automáticamente. Revisa dpkg --audit y el estado de paquetes; conserva la fase APT_INSTALLING y solicita revisión antes de continuar."
+    fi
     check_platform
     if [[ "$phase" == COMPLETE ]]; then
         check_health 0
