@@ -143,7 +143,9 @@ check_health() {
     local audit available_kb service state info stats cmd
     local -a required_commands=(apt-get dpkg timeout curl python3 systemctl sha256sum)
     if [[ "$require_build_tools" == 1 ]]; then
-        required_commands+=(git make)
+        required_commands+=(git make sudo find)
+    else
+        required_commands+=(find)
     fi
     for cmd in "${required_commands[@]}"; do
         command -v "$cmd" >/dev/null || die "Falta el comando requerido: $cmd"
@@ -199,12 +201,40 @@ simulate_explicit_upgrades() {
     (( unexpected == 0 )) || die "APT propone instalar/actualizar paquetes fuera de la lista permitida."
 }
 
+check_realtime_scheduler() {
+    local output
+    output="$(sudo python3 -c '
+import os
+import sys
+
+policy = os.sched_getscheduler(0)
+parameters = os.sched_getparam(0)
+priority = os.sched_get_priority_max(os.SCHED_FIFO) // 2
+try:
+    os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(priority))
+except OSError as exc:
+    print(f"SCHED_FIFO rechazado: errno={exc.errno}: {exc.strerror}", file=sys.stderr)
+    sys.exit(1)
+
+try:
+    os.sched_setscheduler(0, policy, parameters)
+except OSError as exc:
+    print(f"No se pudo restaurar la política original: errno={exc.errno}: {exc.strerror}", file=sys.stderr)
+    sys.exit(2)
+
+print("SCHED_FIFO disponible a prioridad Klipper; política original restaurada.")
+' 2>&1)" || die "El kernel/entorno no permite la planificación en tiempo real que necesita Klipper. Se cancela antes del backup, APT o firmware. Detalle: $output"
+    printf '%s\\n' "$output"
+}
+
 apt_phase() {
     local candidate_output package
     local -a candidates=() eligible=()
     [[ -f "$BACKUP_SCRIPT" ]] || die "No se encuentra $BACKUP_SCRIPT."
-    section "BACKUP PRIVILEGIADO"
+    section "COMPROBACIÓN DE PLANIFICACIÓN EN TIEMPO REAL"
     sudo -v
+    check_realtime_scheduler
+    section "BACKUP PRIVILEGIADO"
     sudo bash "$BACKUP_SCRIPT" || die "El backup falló; no se continuará."
     section "ÍNDICES APT"
     sudo apt-get update || die "apt-get update falló."
