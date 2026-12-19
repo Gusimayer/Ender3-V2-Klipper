@@ -189,7 +189,17 @@ export MOCK_RT_SCHEDULER_FAIL=1 MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=0
 rc=0
 bash "$ROOT/scripts/update_system.sh" --update </dev/null >"$FAIL_RT/output.log" 2>&1 || rc=$?
 [[ "$rc" -ne 0 ]]
-! grep -q '^BACKUP
+! grep -q '^BACKUP$' "$TEST_LOG"
+! grep -q '^APT update$' "$TEST_LOG"
+! grep -q '^FIRMWARE_MANAGER ' "$TEST_LOG"
+[[ ! -e "$FIRMWARE_ROOT/update-state/phase" ]]
+grep -q 'Se cancela antes del backup, APT o firmware' "$FAIL_RT/output.log"
+
+# First invocation: backup, selective APT, Manta build and staging pause.
+export HOME="$SCENARIO/home" FIRMWARE_ROOT="$SCENARIO/firmware-root" TEST_LOG="$SCENARIO/actions.log"
+export MOCK_RT_SCHEDULER_FAIL=0
+printf 'ACTUALIZAR APT\n' | bash "$ROOT/scripts/update_system.sh" --update
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_WAITING_FOR_MANUAL_FLASH ]]
 grep -q '^BACKUP$' "$TEST_LOG"
 grep -q '^PREPARE_MANTA ' "$TEST_LOG"
 ! grep -q '^INSTALL_CB1 ' "$TEST_LOG"
