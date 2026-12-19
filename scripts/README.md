@@ -31,10 +31,9 @@ Ayuda:
 
 El informe se imprime en pantalla. Antes de compartirlo públicamente, revisa y elimina cualquier dato privado que pudiera aparecer.
 
-## Próximos scripts
+## Guía completa
 
-Los scripts de backup y actualización se diseñarán después de revisar el diagnóstico real. No se debe ejecutar ningún actualizador que todavía no haya sido probado específicamente en esta instalación.
-
+Consulta [la guía de instalación y uso](../docs/maintenance/GUIA-USO-SCRIPTS.md) para descargar el conjunto completo, conservar la estructura de carpetas, instalarlo en el CB1 y conocer las opciones de cada herramienta.
 
 ## update_system.sh
 
@@ -57,9 +56,7 @@ Descarga ambos scripts en el mismo directorio y ejecútalo desde allí:
 ./update_system.sh --update
 ```
 
-El procedimiento crea primero una copia con `backup.sh`, actualiza los índices
-APT, vuelve a simular las actualizaciones y exige escribir `ACTUALIZAR` antes
-de instalar.
+El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), actualiza los índices APT, vuelve a simular las actualizaciones y exige escribir `ACTUALIZAR` antes de instalar.
 
 ### Exclusiones y límites de seguridad
 
@@ -75,6 +72,4 @@ de instalar.
 - No actualiza Klipper, Moonraker ni componentes Git.
 - No flashea la Manta, no cambia el firmware del CB1 y no reinicia.
 
-Este es el primer borrador operativo. Debe ejecutarse inicialmente solo con
-`--check`; el modo `--update` no se utilizará hasta revisar el resultado
-del diagnóstico en el CB1 y validar el comportamiento de APT en esta imagen.
+En esta rama de desarrollo, `--update` solo gestiona la fase APT; todavía no coordina las fases de firmware Manta y CB1. No lo ejecutes en la impresora operativa hasta que se anuncie expresamente la validación y publicación de una versión estable. Consulta la guía completa para conocer el estado y los límites actuales.
