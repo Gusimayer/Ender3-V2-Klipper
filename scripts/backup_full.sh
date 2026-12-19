@@ -20,9 +20,11 @@ ROOT_PREFIX=""
 if [[ "${BACKUP_TEST_MODE:-0}" == 1 ]]; then
     [[ "${CI:-}" == true && "$EUID" -eq 0 ]] || fail "El modo de prueba solo se permite como root dentro de CI."
     ROOT_PREFIX="${BACKUP_TEST_ROOT:?Falta BACKUP_TEST_ROOT}"
-    [[ "$ROOT_PREFIX" == /* && -d "$ROOT_PREFIX" ]] || fail "BACKUP_TEST_ROOT debe ser un directorio absoluto existente."
+    [[ "$ROOT_PREFIX" == /tmp/* && -d "$ROOT_PREFIX" ]] || fail "BACKUP_TEST_ROOT debe ser un directorio temporal existente bajo /tmp."
+    ROOT_PREFIX="$(realpath -e -- "$ROOT_PREFIX")"
+    [[ "$ROOT_PREFIX" != / && "$ROOT_PREFIX" == /tmp/* ]] || fail "BACKUP_TEST_ROOT no es seguro."
     BACKUP_HOME="${BACKUP_TEST_HOME:?Falta BACKUP_TEST_HOME}"
-    [[ "$BACKUP_HOME" == /home/* ]] || fail "BACKUP_TEST_HOME debe estar dentro de /home."
+    [[ "$BACKUP_HOME" =~ ^/home/[a-zA-Z0-9._-]+$ ]] || fail "BACKUP_TEST_HOME debe ser un HOME simple bajo /home."
 else
     BACKUP_HOME="$(getent passwd "$BACKUP_USER" | cut -d: -f6)"
 fi
