@@ -2,7 +2,7 @@
 
 Documentación técnica, procedimientos reproducibles y herramientas de mantenimiento para una Ender 3 V2 equipada con BIGTREETECH Manta E3EZ y CB1.
 
-> **Estado del proyecto (19-12-2026):** migración a Debian 13 Trixie completada. Klipper host actualizado a v0.14.0-17 y conectado a ambas MCU, que conservan sus firmware anteriores. Moonraker, KlipperScreen y Crowsnest actualizados y verificados. Despliegue de Mainsail 2.19.0 pendiente de confirmar. La validación funcional de movimiento, BLTouch y primera impresión supervisada sigue pendiente.
+> **Estado del proyecto (19-12-2026):** migración a Debian 13 Trixie completada. Klipper host actualizado a v0.14.0-17 y conectado a ambas MCU, que conservan sus firmware anteriores. Moonraker, KlipperScreen y Crowsnest actualizados y verificados. Temperaturas, BLTouch y homing G28 comprobados correctamente. Despliegue de Mainsail 2.19.0 pendiente de confirmar. La impresión supervisada sigue pendiente.
 
 ## Hardware documentado
 
@@ -37,11 +37,13 @@ No se publican credenciales, direcciones privadas, claves SSH ni copias completa
 | Crowsnest | `v5.0.12-3-g13d772b1` | Servicio activo |
 | Mainsail | 2.19.0 | ZIP verificado; despliegue aún por confirmar |
 
-## Validación pendiente
+## Validación funcional
 
+- [x] Comprobar temperaturas en Mainsail.
+- [x] Comprobar estado y funcionamiento del BLTouch.
+- [x] Ejecutar homing general `G28`; completado correctamente.
 - [ ] Confirmar Mainsail 2.19.0 desplegado en la interfaz.
-- [ ] Comprobar temperaturas y estado del BLTouch.
-- [ ] Pruebas controladas de homing y movimiento.
+- [ ] Completar pruebas de desplazamiento manual de X/Y/Z.
 - [ ] Confirmar conexión física y funcionamiento del ADXL345 antes de pruebas de resonancia.
 - [ ] Confirmar visualización de la cámara desde Mainsail.
 - [ ] Revisar macros heredadas que puedan referirse a comandos externos no definidos localmente.
