@@ -152,9 +152,20 @@ init_case "$TMP/recovery-service-start-failure"
 rc=0
 FAIL_REPLACE_MV=1 FAIL_START_ALWAYS_SERVICE=klipper-mcu \
   run_installer "$TMP/recovery-service-start-failure" >"$TMP/recovery-service-start-failure/output.log" 2>&1 || rc=$?
-[[ "$rc" -ne 0 ]]
-grep -q 'CRÍTICO: klipper-mcu no está activo tras la recuperación' "$TMP/recovery-service-start-failure/output.log"
-printf 'OLD-KLIPPER-MCU\\n' | cmp -s - "$TMP/recovery-service-start-failure/klipper_mcu"
+if [[ "$rc" -eq 0 ]]; then
+  cat "$TMP/recovery-service-start-failure/output.log" >&2
+  echo "FAIL: expected installer failure when recovery cannot start klipper-mcu." >&2
+  exit 1
+fi
+if ! grep -q 'CRÍTICO: klipper-mcu no está activo tras la recuperación' "$TMP/recovery-service-start-failure/output.log"; then
+  cat "$TMP/recovery-service-start-failure/output.log" >&2
+  echo "FAIL: missing degraded-service recovery diagnostic." >&2
+  exit 1
+fi
+if ! printf 'OLD-KLIPPER-MCU\n' | cmp -s - "$TMP/recovery-service-start-failure/klipper_mcu"; then
+  echo "FAIL: original binary changed in degraded-service test." >&2
+  exit 1
+fi
 echo "PASS: recovery reports a service that remains inactive."
 
 echo "PASS: installer success and rollback simulations completed."
