@@ -72,4 +72,4 @@ El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), 
 - No actualiza Klipper, Moonraker ni componentes Git.
 - No flashea la Manta, no cambia el firmware del CB1 y no reinicia.
 
-En esta rama de desarrollo, `--update` solo gestiona la fase APT; todavía no coordina las fases de firmware Manta y CB1. No lo ejecutes en la impresora operativa hasta que se anuncie expresamente la validación y publicación de una versión estable. Consulta la guía completa para conocer el estado y los límites actuales.
+La implementación candidata de `--update` coordina APT, backup, compilación/preparación Manta, pausa para flasheo manual, reanudación y actualización CB1. El estado se conserva en `~/klipper-firmware/update-state/phase`. Sigue en revisión y no debe ejecutarse en la impresora operativa hasta completar pruebas controladas de fallo y recuperación. Consulta la guía completa para el procedimiento y sus límites.
