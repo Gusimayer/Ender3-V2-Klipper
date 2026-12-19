@@ -55,6 +55,20 @@ recover_on_exit() {
         if ! systemctl is-active --quiet "$SERVICE_HOST"; then
             echo "CRÍTICO: $SERVICE_HOST no está activo tras la recuperación." >&2
         fi
+        if systemctl is-active --quiet "$SERVICE_MCU" &&
+            systemctl is-active --quiet "$SERVICE_HOST"; then
+            local recovery_info recovery_state
+            sleep 2
+            recovery_info="$(curl --fail --silent --show-error --max-time 8 "$MOONRAKER/printer/info" 2>/dev/null)" || recovery_info=""
+            if [[ -n "$recovery_info" ]]; then
+                recovery_state="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("result",{}).get("state",""))' <<< "$recovery_info" 2>/dev/null || true)"
+            else
+                recovery_state=""
+            fi
+            if [[ "$recovery_state" != ready ]]; then
+                echo "CRÍTICO: los servicios están activos, pero Klipper no ha confirmado READY tras la recuperación (estado: ${recovery_state:-sin respuesta})." >&2
+            fi
+        fi
     fi
     [[ -z "$TMP" ]] || rm -f -- "$TMP"
     exit "$rc"
