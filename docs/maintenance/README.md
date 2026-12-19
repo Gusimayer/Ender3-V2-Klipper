@@ -36,7 +36,7 @@ Antes de actualizar un componente:
 - Verificar gzip y estructura tar, y calcular SHA256.
 - Comprobar que el destino tiene espacio suficiente.
 
-El script [backup.sh](../../scripts/backup.sh) respalda los datos de impresión y árboles de trabajo de componentes presentes. No es una imagen completa de microSD ni demuestra por sí solo que la restauración haya sido probada. Para preservar servicios, configuración del sistema, paquetes y archivos de arranque se necesita una copia más amplia, documentada por separado.
+El script [backup.sh](../../scripts/backup.sh) respalda los datos de impresión y árboles de trabajo de componentes presentes. Para una operación de mantenimiento con privilegios, usar [backup_full.sh](../../scripts/backup_full.sh) mediante `sudo`: incluye el ejecutable CB1 `klipper_mcu`, unidades systemd y configuración del sistema/red/arranque que esté presente; valida gzip, estructura tar y SHA256. El archivo puede contener credenciales y queda protegido con permisos privados. Ninguno de estos backups equivale a una imagen completa de microSD ni demuestra que la restauración haya sido probada.
 
 ## Actualización registrada — 19 de diciembre de 2026
 
