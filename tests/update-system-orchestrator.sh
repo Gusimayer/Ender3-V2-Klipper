@@ -32,6 +32,10 @@ MOCK
 cat > "$SCENARIO/mock-bin/systemctl" <<'MOCK'
 #!/usr/bin/env bash
 [[ "$1" == is-active ]] || exit 2
+if [[ -n "${MOCK_SYSTEMCTL_INACTIVE_FILE:-}" && -f "$MOCK_SYSTEMCTL_INACTIVE_FILE" ]]; then
+  echo inactive
+  exit 1
+fi
 echo active
 MOCK
 cat > "$SCENARIO/mock-bin/curl" <<'MOCK'
@@ -59,7 +63,13 @@ cat > "$SCENARIO/mock-bin/apt-get" <<'MOCK'
 #!/usr/bin/env bash
 printf 'APT %s\n' "$*" >> "$TEST_LOG"
 case "$*" in
-  update) [[ "${MOCK_APT_UPDATE_FAIL:-0}" != 1 ]] || exit 31; exit 0 ;;
+  update)
+    if [[ "${MOCK_APT_SYSTEM_DOWN:-0}" == 1 && -n "${MOCK_SYSTEMCTL_INACTIVE_FILE:-}" ]]; then
+      : > "$MOCK_SYSTEMCTL_INACTIVE_FILE"
+    fi
+    [[ "${MOCK_APT_UPDATE_FAIL:-0}" != 1 ]] || exit 31
+    exit 0
+    ;;
   '-s upgrade')
     printf 'Inst curl [1.0] (2.0 repo)\n'
     printf 'Inst armbian-firmware [1.0] (2.0 repo)\n'
@@ -216,6 +226,21 @@ before="$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")"
 bash "$ROOT/scripts/update_system.sh" --update
 after="$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")"
 [[ "$before" == "$after" ]]
+
+# A health failure caused by the APT phase must stop before building or staging firmware.
+FAIL_HEALTH="$TMP/health-after-apt"
+mkdir -p "$FAIL_HEALTH/home" "$FAIL_HEALTH/firmware-root/profiles/manta-stm32g0b1" "$FAIL_HEALTH/firmware-root/profiles/cb1-linux"
+export HOME="$FAIL_HEALTH/home" FIRMWARE_ROOT="$FAIL_HEALTH/firmware-root" TEST_LOG="$FAIL_HEALTH/actions.log"
+export MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=0 MOCK_APT_INSTALL_FAIL=0 MOCK_APT_SYSTEM_DOWN=1 MOCK_RT_SCHEDULER_FAIL=0
+export MOCK_SYSTEMCTL_INACTIVE_FILE="$FAIL_HEALTH/systemctl.inactive"
+rc=0
+printf 'ACTUALIZAR APT\n' | bash "$ROOT/scripts/update_system.sh" --update >"$FAIL_HEALTH/output.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_COMPLETED ]]
+! grep -q '^FIRMWARE_MANAGER ' "$TEST_LOG"
+! grep -q '^PREPARE_MANTA ' "$TEST_LOG"
+unset MOCK_SYSTEMCTL_INACTIVE_FILE
+export MOCK_APT_SYSTEM_DOWN=0
 
 # Backup failure must stop before APT and must not advance persistent state.
 FAIL_SCENARIO="$TMP/backup-failure"
