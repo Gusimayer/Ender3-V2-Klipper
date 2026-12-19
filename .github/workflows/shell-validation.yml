@@ -32,6 +32,9 @@ jobs:
               bash -n "$script"
             done
 
+      - name: Safe CLI smoke tests
+        run: bash tests/shell-smoke.sh
+
       - name: ShellCheck errors
         run: |
           find scripts -type f -name '*.sh' -print0 |
