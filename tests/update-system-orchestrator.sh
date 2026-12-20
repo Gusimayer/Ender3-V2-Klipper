@@ -240,8 +240,11 @@ after="$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")"
 [[ "$before" == "$after" ]]
 
 # The full updater can continue all remaining stages in one supervised session.
-printf 'INICIAR NUEVO CICLO\nACTUALIZAR APT\nFLASH MANTA DFU\nMANTA VERIFICADA\n' |
-  bash "$ROOT/scripts/update_system.sh" --update-all >"$SCENARIO/update-all.log"
+if ! printf 'INICIAR NUEVO CICLO\nACTUALIZAR APT\nFLASH MANTA DFU\nMANTA VERIFICADA\n' |
+  bash "$ROOT/scripts/update_system.sh" --update-all >"$SCENARIO/update-all.log" 2>&1; then
+  cat "$SCENARIO/update-all.log" >&2
+  exit 1
+fi
 [[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == COMPLETE ]]
 grep -q 'INICIAR NUEVO CICLO' "$SCENARIO/update-all.log"
 grep -q 'ACTUALIZACIÓN COMPLETA' "$SCENARIO/update-all.log"
