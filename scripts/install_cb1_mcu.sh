@@ -58,7 +58,7 @@ wait_for_klipper_ready() {
     (( timeout >= 1 )) || timeout=45
     (( interval >= 1 )) || interval=1
 
-    printf 'Esperando READY de Klipper (máximo %ss)...\\n' "$timeout"
+    printf 'Esperando READY de Klipper (máximo %ss)...\n' "$timeout"
     while (( SECONDS - started <= timeout )); do
         info="$(curl --fail --silent --max-time 3 "$MOONRAKER/printer/info" 2>/dev/null || true)"
         if [[ -n "$info" ]]; then
@@ -72,7 +72,7 @@ wait_for_klipper_ready() {
         sleep "$interval"
     done
 
-    printf 'Klipper no confirmó READY en %ss (último estado: %s).\\n' "$timeout" "$last_state" >&2
+    printf 'Klipper no confirmó READY en %ss (último estado: %s).\n' "$timeout" "$last_state" >&2
     return 1
 }
 
