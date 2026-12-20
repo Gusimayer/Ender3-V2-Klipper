@@ -67,7 +67,7 @@ El menú actual ofrece:
 5. Ayuda paso a paso.
 6. Salir.
 
-La opción 1 actualiza exclusivamente las dos MCU. **Ya no ejecuta APT**. Klipper Host, Moonraker, Mainsail, Crowsnest y KlipperScreen se mantienen desde Mainsail → Update Manager. Allí también puede aparecer System Packages si `enable_system_updates` está habilitado en Moonraker. Revisa la lista antes de actualizar y no apliques kernel, DTB, U-Boot o `armbian-firmware` sin un procedimiento validado para CB1.
+La opción 1 actualiza exclusivamente las dos MCU. **Ya no ejecuta APT**. Klipper Host, Moonraker, Mainsail, Crowsnest y KlipperScreen se mantienen desde Mainsail → Update Manager. Allí también puede aparecer la fila System si `enable_system_updates` está habilitado en Moonraker. Revisa la lista antes de actualizar y no apliques kernel, DTB, U-Boot o `armbian-firmware` sin un procedimiento validado para CB1.
 
 Se mantienen las confirmaciones:
 - `FLASH MANTA DFU`, si la Manta necesita firmware nuevo.
