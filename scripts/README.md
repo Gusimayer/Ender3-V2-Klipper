@@ -56,7 +56,7 @@ Descarga ambos scripts en el mismo directorio y ejecútalo desde allí:
 ./update_system.sh --update
 ```
 
-El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), actualiza los índices APT, vuelve a simular las actualizaciones y exige escribir exactamente `ACTUALIZAR APT` antes de instalar. Después requiere confirmación manual `MANTA FLASHEADA` y `INSTALAR CB1 MCU` en sus respectivas fases.
+El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), actualiza los índices APT, vuelve a simular las actualizaciones y exige escribir exactamente `ACTUALIZAR APT` antes de instalar. La Manta se flashea directamente por USB DFU con `make flash`, previa confirmación `FLASH MANTA DFU`; el firmware MCU del CB1 requiere después su confirmación independiente `INSTALAR CB1 MCU`.
 
 ### Exclusiones y límites de seguridad
 
@@ -70,7 +70,8 @@ El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), 
   que no estaban en la lista autorizada.
 - No ejecuta `full-upgrade` ni `dist-upgrade`.
 - No actualiza Klipper, Moonraker ni componentes Git.
-- No flashea automáticamente la Manta: prepara el archivo para microSD y se detiene para intervención manual.
+- Flashea la Manta por USB DFU mediante `make flash FLASH_DEVICE=/dev/serial/by-id/...`, después de validar el artefacto y recibir confirmación expresa.
+- Verifica la reenumeración de la MCU y el retorno de Klipper a `READY`; deja una pausa antes de actualizar la MCU CB1.
 - La fase CB1 instala el ejecutable Linux MCU mediante el instalador transaccional, con confirmación independiente.
 - El actualizador se ejecuta como usuario normal y eleva privilegios con `sudo` solo en las operaciones que lo necesitan, incluida la instalación de la MCU CB1.
 - Antes del backup, APT o firmware, comprueba como root que el kernel permite `SCHED_FIFO` a la prioridad que usa Klipper; si falla, cancela sin modificar el sistema.
@@ -78,4 +79,4 @@ El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), 
 - El instalador repite la prueba `SCHED_FIFO` antes de detener servicios y cancela sin sustituir el ejecutable si falla.
 - No reinicia automáticamente el CB1.
 
-La implementación candidata de `--update` coordina APT, backup, compilación/preparación Manta, pausa para flasheo manual, reanudación y actualización CB1. El estado se conserva en `~/klipper-firmware/update-state/phase`. Sigue en revisión y no debe ejecutarse en la impresora operativa hasta completar pruebas controladas de fallo y recuperación. Consulta la guía completa para el procedimiento y sus límites.
+La implementación candidata de `--update` coordina APT, backup, compilación y flasheo Manta por USB DFU, pausa de verificación, reanudación y actualización CB1. El estado se conserva en `~/klipper-firmware/update-state/phase`. Sigue en revisión y no debe ejecutarse en la impresora operativa hasta completar pruebas controladas de fallo y recuperación. Consulta la guía completa para el procedimiento y sus límites.

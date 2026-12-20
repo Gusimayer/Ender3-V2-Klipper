@@ -10,7 +10,8 @@
 
 - No ejecutar el flujo completo `update_system.sh --update` como primera prueba.
 - No iniciar una actualización APT ni detener servicios mientras haya una impresión activa.
-- No flashear la Manta hasta revisar el perfil, el artefacto, su SHA256 y el procedimiento de recuperación.
+- No flashear la Manta hasta revisar el perfil, el artefacto, su SHA256 y el procedimiento DFU.
+- El DFU por USB se ejecuta únicamente con Klipper READY, la impresora inactiva y una confirmación expresa.
 - No sustituir `/usr/local/bin/klipper_mcu` hasta disponer de un backup externo verificado y haber revisado el artefacto CB1.
 - No reiniciar automáticamente el CB1. Los reinicios y el flasheo de microSD son operaciones manuales.
 - Conservar los firmwares MCU actuales y los backups fuera del CB1.
@@ -86,18 +87,18 @@ Para cada artefacto, revisar el manifiesto, commit de origen, hash de configurac
 
 La compilación no instala ni flashea nada. Conservar los artefactos y manifiestos. No continuar ante diferencias no explicadas.
 
-## 6. Fase E — Manta (flasheo manual, operación separada)
+## 6. Fase E — Manta (flasheo directo USB DFU)
 
-Esta fase requiere una ventana de mantenimiento y presencia junto a la impresora.
+La Manta E3EZ admite el flasheo directo mediante `make flash FLASH_DEVICE=/dev/serial/by-id/...`. Klipper solicita la entrada al bootloader por la conexión USB virtual y su herramienta `flash_usb.py` utiliza la señal DTR a 1200 baudios; no se necesita microSD ni pulsar BOOT/RESET.
 
-1. Confirmar backup externo y conservar el firmware Manta anterior.
-2. Preparar el archivo para microSD con `prepare_manta_sd.sh`.
-3. Verificar nombre, tamaño y SHA256 del archivo preparado.
-4. Apagar y realizar el procedimiento de microSD de acuerdo con las instrucciones de la placa.
-5. Arrancar y comprobar comunicación serie, Klipper `READY`, sensores, BLTouch, homing y movimientos supervisados.
-6. Si no arranca o no aparece la MCU, detenerse y recuperar el firmware anterior mediante el procedimiento de la placa.
+1. Confirmar backup externo y que Mainsail muestra Klipper `READY`, sin impresión activa o pausada.
+2. Revisar el manifiesto, el SHA256 y que `out/klipper.bin` del worktree coincida exactamente con el artefacto archivado.
+3. Confirmar el dispositivo único `usb-Klipper_stm32g0b1xx...`, que `dfu-util` funciona mediante sudo y que el perfil sigue siendo STM32G0B1, offset 8 KiB, cristal 8 MHz y USB PA11/PA12.
+4. Detener Klipper para liberar el puerto, ejecutar `make flash` desde el worktree aislado y volver a iniciar Klipper.
+5. Esperar que la MCU vuelva a enumerarse y que Moonraker informe `READY`; comprobar también que `print_stats.state` continúa inactivo.
+6. Si la transferencia no se puede verificar o Klipper no vuelve a `READY`, no continuar con el CB1. Conservar el log DFU y recuperar la placa con el método de recuperación documentado para la Manta.
 
-La detección del puerto serie y el estado `READY` confirman comunicación, pero no identifican criptográficamente el firmware que se ha cargado.
+BIGTREETECH documenta que `dfu-util: Error during download get_status` puede aparecer después de `File downloaded successfully`; el actualizador solo acepta esa combinación como advertencia y, aun así, exige reconexión serie y Klipper `READY`. El estado `READY` demuestra comunicación, pero no constituye una lectura criptográfica del firmware cargado.
 
 ## 7. Fase F — MCU Linux CB1 (instalación transaccional)
 
@@ -121,7 +122,7 @@ Solo después de validar por separado las fases anteriores se podrá valorar el 
 bash scripts/update_system.sh --update
 ```
 
-En la primera ejecución, el flujo comprueba como root que `SCHED_FIFO` funciona a la prioridad usada por Klipper y restaura la política anterior. Si la prueba falla, se detiene antes del backup, APT o firmware. Si pasa, realiza el backup y la actualización APT selectiva; antes de compilar/preparar Manta vuelve a verificar servicios, comunicación MCU, Klipper `READY` y estado de impresión. Si el chequeo posterior a APT falla, conserva `APT_COMPLETED` y no prepara firmware. Tras una segunda ejecución y confirmación, verifica de nuevo la impresora e instala el ejecutable MCU Linux CB1. El instalador repite la prueba de planificación justo antes de detener los servicios.
+En la primera ejecución, el flujo comprueba como root que `SCHED_FIFO` funciona a la prioridad usada por Klipper y restaura la política anterior. Si la prueba falla, se detiene antes del backup, APT o firmware. Si pasa, realiza el backup y la actualización APT selectiva; antes de compilar Manta vuelve a verificar servicios, comunicación MCU, Klipper `READY` y estado de impresión. El paso DFU realiza primero una prevalidación, solicita `FLASH MANTA DFU`, conserva el estado `MANTA_DFU_FLASHING` durante la operación y solo avanza si vuelve la comunicación y Klipper `READY`. Después deja una pausa para inspección. Una ejecución posterior instala el ejecutable MCU Linux CB1 con su confirmación independiente. El instalador repite la prueba de planificación justo antes de detener los servicios.
 
 Antes de autorizarlo, revisar la lista exacta de paquetes APT elegibles y las exclusiones. No asumir que `--update` es una operación de solo lectura.
 
@@ -131,7 +132,7 @@ La validación solo se considera satisfactoria si:
 
 - Los backups y sus checksums se verifican y existe copia externa.
 - Ambos perfiles se han revisado manualmente y los artefactos se compilan sin errores.
-- La Manta arranca y mantiene comunicación estable con Klipper.
+- La Manta se flashea por DFU desde el CB1 y mantiene comunicación estable con Klipper.
 - La instalación CB1 termina con ambos servicios activos y Klipper `READY`.
 - Se han comprobado sensores, BLTouch, homing y movimientos.
 - Se ha probado la extracción y restauración en un entorno separado.

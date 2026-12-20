@@ -3,10 +3,9 @@
 # update_system.sh — staged maintenance orchestrator for Ender 3 V2 / CB1.
 #
 # --check  : read-only platform/health and APT-cache inspection.
-# --update : APT + verified backup, then Manta SD hand-off, then CB1 MCU.
-# The user performs the Manta SD flash manually between two --update runs.
-# Application components (Klipper host, Moonraker, Mainsail, etc.) remain
-# managed by Mainsail Update Manager and are deliberately not duplicated here.
+# --update : APT + verified backup, then Manta USB-DFU flash, then CB1 MCU.
+# The Manta flash uses Klipper's make flash/flash_usb.py path; no SD card needed.
+# Application components remain managed by Mainsail Update Manager.
 
 set -Eeuo pipefail
 export LC_ALL=C
@@ -27,7 +26,7 @@ if [[ "$TEST_MODE" == 1 ]]; then
     SERIAL_BY_ID_DIR="${UPDATE_SYSTEM_SERIAL_DIR:?Missing test serial directory}"
     BACKUP_SCRIPT="${UPDATE_SYSTEM_BACKUP_SCRIPT:?Missing test backup mock}"
     FIRMWARE_MANAGER="${UPDATE_SYSTEM_FIRMWARE_MANAGER:?Missing test firmware manager mock}"
-    MANTA_PREPARE="${UPDATE_SYSTEM_MANTA_PREPARE:?Missing test Manta preparation mock}"
+    MANTA_FLASHER="${UPDATE_SYSTEM_MANTA_FLASHER:?Missing test Manta DFU flasher mock}"
     CB1_INSTALLER="${UPDATE_SYSTEM_CB1_INSTALLER:?Missing test CB1 installer mock}"
     MOONRAKER="${UPDATE_SYSTEM_MOONRAKER:?Missing test Moonraker URL}"
 else
@@ -37,7 +36,7 @@ else
     SERIAL_BY_ID_DIR="/dev/serial/by-id"
     BACKUP_SCRIPT="$SCRIPT_DIR/backup_full.sh"
     FIRMWARE_MANAGER="$SCRIPT_DIR/firmware_manager.sh"
-    MANTA_PREPARE="$SCRIPT_DIR/prepare_manta_sd.sh"
+    MANTA_FLASHER="$SCRIPT_DIR/flash_manta_dfu.sh"
     CB1_INSTALLER="$SCRIPT_DIR/install_cb1_mcu.sh"
     MOONRAKER="http://127.0.0.1:7125"
 fi
@@ -72,18 +71,22 @@ Uso:
     1. Valida CB1/Debian Trixie/ARM64, Klipper y ausencia de impresión.
     2. Crea y verifica backup_full.sh.
     3. Actualiza APT de forma selectiva (sin kernel/DTB/U-Boot/firmware Armbian).
-    4. Configura/compila la Manta y prepara firmware.bin para microSD.
-    5. Se detiene para que el usuario flashee la Manta manualmente.
+    4. Compila y valida la Manta; deja el firmware en espera del flasheo DFU.
 
-  Segunda ejecución, después del flasheo manual:
-    6. Exige confirmación expresa del flasheo y verifica Manta detectada y Klipper ready.
-    7. Configura/compila el ejecutable Linux CB1.
-    8. Invoca el instalador transaccional, que exige su propia confirmación.
-    9. Verifica y registra la finalización.
+  Siguiente ejecución:
+    5. Solicita confirmación FLASH MANTA DFU.
+    6. Detiene Klipper, ejecuta make flash sobre la MCU USB y espera READY.
+    7. Deja una pausa de verificación antes de tocar el firmware CB1.
+
+  Ejecución posterior:
+    8. Configura/compila el ejecutable Linux CB1.
+    9. Invoca el instalador transaccional, que exige su propia confirmación.
+   10. Verifica y registra la finalización.
 
 La fase se guarda en ~/klipper-firmware/update-state/phase.
 Vuelve a ejecutar exactamente --update para reanudar; no borres ese estado.
-No reinicia el CB1. No flashea automáticamente la Manta.
+El flasheo DFU de la Manta usa la conexión USB entre CB1 y MCU: no requiere microSD ni pulsar botones.
+No reinicia el CB1.
 Las actualizaciones de Klipper Host, Moonraker, Mainsail, Crowsnest y
 KlipperScreen siguen haciéndose desde Mainsail > Update Manager.
 
@@ -301,37 +304,38 @@ ensure_profile() {
 
 prepare_manta_phase() {
     local artifact
-    section "PREPARACIÓN FIRMWARE MANTA"
+    section "PREPARACIÓN FIRMWARE MANTA PARA DFU"
     check_health 1
     ensure_profile manta
     bash "$FIRMWARE_MANAGER" --build manta
     artifact="$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/current/klipper-manta-stm32g0b1.bin")"
     [[ -s "$artifact" ]] || die "No se encuentra el artefacto Manta compilado."
-    bash "$MANTA_PREPARE" "$artifact"
-    set_state MANTA_WAITING_FOR_MANUAL_FLASH
+    bash "$MANTA_FLASHER" --check "$artifact"
+    set_state MANTA_DFU_PENDING
     echo
-    echo "PAUSA REQUERIDA: copia firmware.bin a la raíz de la microSD, expulsa la tarjeta,"
-    echo "flashea la Manta siguiendo el procedimiento de la placa y vuelve a arrancar."
-    echo "Cuando Klipper vuelva a READY, ejecuta de nuevo: bash scripts/update_system.sh --update"
+    echo "FIRMWARE MANTA COMPILADO Y VALIDADO."
+    echo "En la siguiente ejecución se solicitará autorización para flashear por USB DFU."
+    echo "No se ha detenido Klipper ni se ha escrito firmware todavía."
 }
 
-verify_manta_after_flash() {
-    local answer info stats manta
-    section "VERIFICACIÓN TRAS FLASHEO MANUAL MANTA"
-    manta="$(find "$SERIAL_BY_ID_DIR" -maxdepth 1 -type l -name '*stm32g0b1xx*' -print -quit 2>/dev/null || true)"
-    [[ -n "$manta" ]] || die "La Manta no aparece en /dev/serial/by-id; no se continúa."
-    info="$(curl --fail --silent --show-error --max-time 8 "$MOONRAKER/printer/info")" ||
-        die "Moonraker no responde después del flasheo."
-    python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("result",{}).get("state")=="ready" else 1)' <<< "$info" ||
-        die "Klipper no está ready después del flasheo."
-    stats="$(curl --fail --silent --show-error --max-time 8 "$MOONRAKER/printer/objects/query?print_stats=state")" ||
-        die "No se pudo comprobar el estado de impresión."
-    python3 -c 'import json,sys; s=json.load(sys.stdin).get("result",{}).get("status",{}).get("print_stats",{}).get("state"); sys.exit(0 if s in ("standby","complete","cancelled") else 1)' <<< "$stats" ||
-        die "La impresora no está inequívocamente inactiva."
-    echo "Manta detectada: $manta"
-    echo "Klipper responde READY. Esto confirma comunicación, no identifica por sí solo el firmware cargado."
-    read -r -p "Si has realizado el flasheo manual de la Manta y has comprobado su arranque, escribe MANTA FLASHEADA: " answer
-    [[ "$answer" == "MANTA FLASHEADA" ]] || die "No se confirma el flasheo; se conserva la fase actual."
+flash_manta_phase() {
+    local artifact answer
+    section "FLASHEO DIRECTO MANTA POR USB DFU"
+    check_health 1
+    artifact="$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/current/klipper-manta-stm32g0b1.bin")"
+    [[ -s "$artifact" ]] || die "No se encuentra el artefacto Manta compilado."
+    bash "$MANTA_FLASHER" --check "$artifact"
+    read -r -p "Escribe exactamente FLASH MANTA DFU para detener Klipper y programar la Manta: " answer
+    [[ "$answer" == "FLASH MANTA DFU" ]] || die "Flasheo DFU cancelado; se conserva la fase pendiente."
+    set_state MANTA_DFU_FLASHING
+    bash "$MANTA_FLASHER" --flash "$artifact" ||
+        die "El intento DFU no se ha podido verificar. Se conserva MANTA_DFU_FLASHING para revisión; no se continuará con el CB1."
+    check_health 1
+    set_state MANTA_VERIFIED
+    echo
+    echo "MANTA DFU COMPLETADO; Klipper vuelve a READY."
+    echo "Pausa de seguridad: revisa Mainsail antes de continuar."
+    echo "Cuando confirmes el estado, ejecuta de nuevo: bash scripts/update_system.sh --update"
 }
 
 install_cb1_phase() {
@@ -373,13 +377,16 @@ run_update() {
     if [[ "$phase" == APT_INSTALLING ]]; then
         die "La ejecución anterior se interrumpió durante la transacción APT. No se reintentará automáticamente. Revisa dpkg --audit y el estado de paquetes; conserva la fase APT_INSTALLING y solicita revisión antes de continuar."
     fi
+    if [[ "$phase" == MANTA_DFU_FLASHING ]]; then
+        die "Un intento DFU anterior quedó interrumpido o no se verificó. No se repetirá automáticamente. Comprueba el estado de la Manta, dfu-util y Klipper; conserva esta fase para revisión."
+    fi
     check_platform
     if [[ "$phase" == COMPLETE ]]; then
         check_health 0
     else
         check_health 1
         [[ -x "$FIRMWARE_MANAGER" || -f "$FIRMWARE_MANAGER" ]] || die "Falta firmware_manager.sh."
-        [[ -f "$MANTA_PREPARE" ]] || die "Falta prepare_manta_sd.sh."
+        [[ -f "$MANTA_FLASHER" ]] || die "Falta flash_manta_dfu.sh."
         [[ -f "$CB1_INSTALLER" ]] || die "Falta install_cb1_mcu.sh."
     fi
     case "$phase" in
@@ -391,10 +398,7 @@ run_update() {
             ;;
         APT_COMPLETED)
             ;;
-        MANTA_WAITING_FOR_MANUAL_FLASH)
-            verify_manta_after_flash
-            set_state MANTA_VERIFIED
-            phase=MANTA_VERIFIED
+        MANTA_DFU_PENDING|MANTA_WAITING_FOR_MANUAL_FLASH)
             ;;
         MANTA_VERIFIED)
             ;;
@@ -407,6 +411,7 @@ run_update() {
 
     case "$phase" in
         APT_COMPLETED) prepare_manta_phase ;;
+        MANTA_DFU_PENDING|MANTA_WAITING_FOR_MANUAL_FLASH) flash_manta_phase ;;
         MANTA_VERIFIED) install_cb1_phase ;;
     esac
 }

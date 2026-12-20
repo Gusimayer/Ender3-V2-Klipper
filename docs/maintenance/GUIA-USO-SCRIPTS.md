@@ -126,23 +126,17 @@ El procedimiento conserva su fase en `~/klipper-firmware/update-state/phase`. No
 3. Crea y verifica el backup privilegiado.
 4. Actualiza los índices APT, simula los cambios y muestra los paquetes permitidos. Para instalar exige escribir exactamente `ACTUALIZAR APT`. Kernel, DTB, U-Boot y `armbian-firmware` están excluidos.
 5. Vuelve a comprobar que Klipper, las MCU y el estado de impresión siguen sanos tras APT. Si falla, conserva la fase `APT_COMPLETED` y no compila ni prepara firmware.
-6. Prepara o utiliza el perfil Manta, compila el firmware y crea la carpeta de staging con `firmware.bin`.
-7. Se detiene deliberadamente. No flashea la placa ni reinicia la impresora.
+6. Prepara o utiliza el perfil Manta y compila el firmware en el worktree aislado.
+7. Deja el artefacto validado en espera de una segunda ejecución; todavía no detiene Klipper ni escribe firmware.
 
-**Intervención manual obligatoria:**
-1. Localiza la carpeta de staging que muestra el script bajo `~/klipper-firmware/artifacts/manta/sd-card-staging/`.
-2. Copia `firmware.bin` a la raíz de una microSD adecuada.
-3. Expulsa la tarjeta de forma segura, insértala en la Manta y realiza el ciclo de alimentación siguiendo el procedimiento de la placa.
-4. Espera a que el sistema arranque y Klipper vuelva a `READY`.
+**Flasheo DFU por software:**
+1. En la siguiente ejecución, el script verifica el artefacto, el SHA256, el perfil, el worktree y el puerto serie de la Manta.
+2. Solicita escribir exactamente `FLASH MANTA DFU`.
+3. Detiene temporalmente Klipper y ejecuta `make flash FLASH_DEVICE=/dev/serial/by-id/usb-Klipper_stm32g0b1xx_...`. Klipper solicita el bootloader sobre USB y `dfu-util` realiza la escritura.
+4. Inicia Klipper y espera la reenumeración de la MCU, Moonraker `READY` y estado de impresión inactivo.
+5. Si el comando devuelve el conocido `get_status` posterior a `File downloaded successfully`, el script lo registra como advertencia, pero no acepta el paso hasta verificar la reconexión y `READY`.
 
-**Segunda ejecución:**
-Vuelve a ejecutar exactamente el mismo comando:
-
-```bash
-bash scripts/update_system.sh --update
-```
-
-El script comprueba que la Manta vuelve a aparecer y que Klipper está `ready` y la impresora inactiva. Después solicita escribir exactamente `MANTA FLASHEADA` para dejar constancia de que realizaste el procedimiento físico. Esta confirmación, junto con la comunicación recuperada, **no identifica criptográficamente la versión del firmware**; es una verificación operativa con confirmación manual.
+El actualizador conserva una pausa después de DFU. Revisa Mainsail y ejecuta de nuevo `bash scripts/update_system.sh --update` para continuar con la MCU CB1. No se toca el firmware CB1 en la misma ejecución que flashea la Manta.
 
 A continuación prepara/compila el perfil Linux del CB1 y llama al instalador transaccional mediante `sudo`; por eso el comando principal se sigue ejecutando como usuario normal y no debes anteponerle `sudo`. El instalador comprueba arquitectura, hash, servicios y estado de impresión y exige escribir exactamente `INSTALAR CB1 MCU`. Antes de detener servicios, prueba como root que el kernel permite establecer `SCHED_FIFO` y restaurar la política anterior. Si la prueba falla, cancela antes de tocar los servicios o el ejecutable. En este CB1 se resolvió la restricción del planificador con el parámetro de arranque `rt_group_sched=0`; el script no modifica parámetros de arranque ni intenta cambiar la configuración del kernel automáticamente. Conserva el binario anterior con nombre versionado, verifica su SHA256 y usa sustitución atómica. Después verifica que ambos servicios estén activos, que Moonraker informe `ready` y que la impresora siga inactiva. Si falla la operación, el manejador de recuperación intenta restaurar el binario y arrancar ambos servicios; comprueba además que estén activos y que Moonraker vuelva a informar `ready`. Si alguna comprobación falla, muestra un diagnóstico crítico y conserva el backup para intervención manual. Esta recuperación no protege frente a pérdida de alimentación, `SIGKILL` ni fallos físicos. Si se cancela o falla, la fase se conserva para inspección y reintento; no se reinicia automáticamente el CB1.
 
@@ -206,15 +200,11 @@ Los perfiles, configuraciones y artefactos se guardan bajo `~/klipper-firmware/`
 
 **No ejecutes estas opciones de configuración o compilación en la impresora de producción mientras la rama siga en revisión.** Compilar no es lo mismo que flashear, pero aún falta validar el flujo completo en un entorno controlado.
 
-### 5.2 Preparar la microSD de la Manta
+### 5.2 Flasheo directo de la Manta por DFU
 
-Cuando exista un artefacto Manta válido, la herramienta de preparación recibe su ruta:
+El actualizador coordinado usa `scripts/flash_manta_dfu.sh`. La herramienta valida el manifiesto, el SHA256, la configuración, el commit y el binario exacto del worktree; verifica que `dfu-util` esté disponible y que Klipper esté READY. En modo `--flash`, detiene Klipper, ejecuta `make flash FLASH_DEVICE=/dev/serial/by-id/...`, reinicia Klipper y espera que la MCU se reenumere y que Moonraker vuelva a READY.
 
-```bash
-bash scripts/prepare_manta_sd.sh RUTA_DEL_ARTEFACTO_MANTA
-```
-
-El argumento debe ser la ruta exacta del artefacto `klipper-manta-stm32g0b1.bin` producido por el gestor. El script prepara una carpeta de staging con una copia llamada `firmware.bin` y verifica su SHA256. No escribe la tarjeta, no la monta y no reinicia la impresora. La copia a la raíz de la microSD y el ciclo de alimentación son pasos físicos manuales.
+La ejecución normal se realiza mediante `update_system.sh --update`, no llamando directamente al flasher. `prepare_manta_sd.sh` se conserva como alternativa manual de recuperación, no como paso del actualizador.
 
 No ejecutes el ejemplo sustituyendo el argumento por una ruta inventada: primero hay que comprobar la ruta real que haya devuelto el gestor.
 
@@ -243,7 +233,9 @@ Es una operación crítica: detiene y arranca servicios Klipper. No lo ejecutes 
 | `firmware_manager.sh --configure cb1` | No | Configura perfil; abre Kconfig |
 | `firmware_manager.sh --build manta` | No | Compila firmware Manta |
 | `firmware_manager.sh --build cb1` | No | Compila ejecutable CB1 |
-| `prepare_manta_sd.sh <binario>` | No | Prepara copia `firmware.bin` |
+| `flash_manta_dfu.sh --check <binario>` | Sí (sudo -v) | Preflight DFU sin detener Klipper ni escribir firmware |
+| `flash_manta_dfu.sh --flash <binario>` | Sí (para systemctl/dfu-util) | Flashea Manta por USB DFU y verifica READY |
+| `prepare_manta_sd.sh <binario>` | No | Alternativa manual de recuperación: prepara copia `firmware.bin` |
 | `install_cb1_mcu.sh <binario>` | Sí | Sustituye el ejecutable MCU CB1 |
 
 La tabla describe la implementación de esta rama y no constituye autorización para ejecutar las operaciones de riesgo.
@@ -254,7 +246,7 @@ Las actualizaciones de Klipper Host, Moonraker, Mainsail, Crowsnest, KlipperScre
 
 El actualizador APT gestiona paquetes del sistema operativo dentro de las exclusiones definidas en el propio script. El kernel, DTB, U-Boot y `armbian-firmware` se mantienen fuera del alcance de esta actualización conservadora.
 
-La implementación candidata de `update_system.sh --update` coordina APT, preparación Manta, pausa para flasheo manual, reanudación y actualización CB1 mediante estado persistente. Sigue en revisión; el CI automatizado no sustituye la validación controlada de APT, flasheo y recuperación en el hardware real.
+La implementación candidata de `update_system.sh --update` coordina APT, preparación Manta, flasheo Manta por USB DFU y pausa de verificación, reanudación y actualización CB1 mediante estado persistente. Sigue en revisión; el CI automatizado no sustituye la validación controlada de APT, flasheo y recuperación en el hardware real.
 
 ## 8. Reglas de seguridad
 

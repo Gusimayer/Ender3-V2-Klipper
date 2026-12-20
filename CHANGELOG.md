@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-20 — Flasheo Manta E3EZ por USB DFU
+
+- Sustituido el paso obligatorio de microSD del actualizador por flasheo directo desde el CB1 usando `make flash FLASH_DEVICE=/dev/serial/by-id/...`.
+- Añadido `scripts/flash_manta_dfu.sh` para validar manifiesto, SHA256, configuración, commit, artefacto del worktree, puerto USB y dependencias DFU antes de detener Klipper.
+- El flasher detiene temporalmente Klipper, ejecuta DFU, inicia Klipper y exige reenumeración de la MCU, Moonraker READY y estado de impresión inactivo.
+- Añadido tratamiento restringido del `get_status` documentado por BIGTREETECH: solo se tolera cuando el log contiene tanto `File downloaded successfully` como el error posterior esperado, y la verificación de reconexión también debe pasar.
+- La fase persistente distingue `MANTA_DFU_PENDING`, `MANTA_DFU_FLASHING` y `MANTA_VERIFIED`; las interrupciones durante DFU se bloquean para revisión y no se repiten automáticamente.
+- La rama acepta `MANTA_WAITING_FOR_MANUAL_FLASH` como fase heredada pendiente para que el artefacto ya compilado pueda pasar al procedimiento DFU sin recompilar.
+- Se añade una pausa tras el DFU antes de instalar la MCU Linux del CB1.
+- Actualizadas las pruebas simuladas y la documentación del flujo DFU. CI no sustituye la comprobación real en el hardware.
+
+
 ## 2026-12-20 — Endurecimiento del actualizador CB1/MCU
 
 - Corregido el orquestador: ahora eleva privilegios con `sudo` al invocar el instalador de la MCU Linux CB1, sin exigir ejecutar todo `update_system.sh` como root.

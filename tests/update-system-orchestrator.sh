@@ -124,10 +124,15 @@ if [[ "$1" == --build ]]; then
   fi
 fi
 MOCK
-cat > "$SCENARIO/prepare-manta.sh" <<'MOCK'
+cat > "$SCENARIO/flash-manta-dfu.sh" <<'MOCK'
 #!/usr/bin/env bash
-printf 'PREPARE_MANTA %s\n' "$1" >> "$TEST_LOG"
-[[ "${MOCK_PREPARE_FAIL:-0}" != 1 && -s "$1" ]]
+set -Eeuo pipefail
+printf 'MANTA_DFU %s %s\n' "$1" "$2" >> "$TEST_LOG"
+case "$1" in
+  --check) [[ "${MOCK_DFU_PREFLIGHT_FAIL:-0}" != 1 && -s "$2" ]] ;;
+  --flash) [[ "${MOCK_DFU_FLASH_FAIL:-0}" != 1 && -s "$2" ]] ;;
+  *) exit 2 ;;
+esac
 MOCK
 cat > "$SCENARIO/install-cb1.sh" <<'MOCK'
 #!/usr/bin/env bash
@@ -147,7 +152,7 @@ export UPDATE_SYSTEM_DEVICE_TREE_COMPATIBLE_FILE="$SCENARIO/device-tree/compatib
 export UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial"
 export UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh"
 export UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh"
-export UPDATE_SYSTEM_MANTA_PREPARE="$SCENARIO/prepare-manta.sh"
+export UPDATE_SYSTEM_MANTA_FLASHER="$SCENARIO/flash-manta-dfu.sh"
 export UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh"
 export UPDATE_SYSTEM_MOONRAKER="http://mock.invalid"
 
@@ -164,7 +169,7 @@ env CI=true UPDATE_SYSTEM_TEST_MODE=1 \
   UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial" \
   UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh" \
   UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh" \
-  UPDATE_SYSTEM_MANTA_PREPARE="$SCENARIO/prepare-manta.sh" \
+  UPDATE_SYSTEM_MANTA_FLASHER="$SCENARIO/flash-manta-dfu.sh" \
   UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh" \
   UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
   HOME="$SCENARIO/home" FIRMWARE_ROOT="$SCENARIO/firmware-root" \
@@ -182,7 +187,7 @@ env CI=true UPDATE_SYSTEM_TEST_MODE=1 \
   UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial" \
   UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh" \
   UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh" \
-  UPDATE_SYSTEM_MANTA_PREPARE="$SCENARIO/prepare-manta.sh" \
+  UPDATE_SYSTEM_MANTA_FLASHER="$SCENARIO/flash-manta-dfu.sh" \
   UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh" \
   UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
   HOME="$SCENARIO/home" FIRMWARE_ROOT="$SCENARIO/firmware-root" \
@@ -209,14 +214,21 @@ grep -q 'Se cancela antes del backup, APT o firmware' "$FAIL_RT/output.log"
 export HOME="$SCENARIO/home" FIRMWARE_ROOT="$SCENARIO/firmware-root" TEST_LOG="$SCENARIO/actions.log"
 export MOCK_RT_SCHEDULER_FAIL=0
 printf 'ACTUALIZAR APT\n' | bash "$ROOT/scripts/update_system.sh" --update
-[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_WAITING_FOR_MANUAL_FLASH ]]
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_DFU_PENDING ]]
 grep -q '^BACKUP$' "$TEST_LOG"
-grep -q '^PREPARE_MANTA ' "$TEST_LOG"
+grep -q '^MANTA_DFU --check ' "$TEST_LOG"
+! grep -q '^MANTA_DFU --flash ' "$TEST_LOG"
 ! grep -q '^INSTALL_CB1 ' "$TEST_LOG"
 ! grep -q 'APT --only-upgrade install armbian-firmware' "$TEST_LOG"
 
-# Second invocation: Manta verification, then CB1 build/install and completion.
-printf 'MANTA FLASHEADA\n' | bash "$ROOT/scripts/update_system.sh" --update
+# Second invocation: DFU flash completes and pauses before touching the CB1.
+printf 'FLASH MANTA DFU\n' | bash "$ROOT/scripts/update_system.sh" --update
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_VERIFIED ]]
+grep -q '^MANTA_DFU --flash ' "$TEST_LOG"
+! grep -q '^INSTALL_CB1 ' "$TEST_LOG"
+
+# Third invocation: only after the Manta checkpoint, CB1 build/install proceeds.
+bash "$ROOT/scripts/update_system.sh" --update
 [[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == COMPLETE ]]
 grep -q '^INSTALL_CB1 ' "$TEST_LOG"
 grep -q '^SUDO bash .*/install-cb1.sh ' "$TEST_LOG"
@@ -238,7 +250,7 @@ printf 'ACTUALIZAR APT\n' | bash "$ROOT/scripts/update_system.sh" --update >"$FA
 [[ "$rc" -ne 0 ]]
 [[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_COMPLETED ]]
 ! grep -q '^FIRMWARE_MANAGER ' "$TEST_LOG"
-! grep -q '^PREPARE_MANTA ' "$TEST_LOG"
+! grep -q '^MANTA_DFU --flash ' "$TEST_LOG"
 unset MOCK_SYSTEMCTL_INACTIVE_FILE
 export MOCK_APT_SYSTEM_DOWN=0
 
@@ -268,19 +280,35 @@ bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=
 [[ "$rc" -ne 0 && ! -e "$FIRMWARE_ROOT/update-state/phase" ]]
 ! grep -q '^FIRMWARE_MANAGER ' "$TEST_LOG"
 
-# Manta build and SD-staging failures must retain APT_COMPLETED for safe retry.
-for failure in manager staging; do
+# Manta build and DFU-preflight failures must retain APT_COMPLETED for safe retry.
+for failure in manager preflight; do
   FAIL_DIR="$TMP/manta-$failure"
   mkdir -p "$FAIL_DIR/home" "$FAIL_DIR/firmware-root/profiles/manta-stm32g0b1" "$FAIL_DIR/firmware-root/profiles/cb1-linux"
   export HOME="$FAIL_DIR/home" FIRMWARE_ROOT="$FAIL_DIR/firmware-root" TEST_LOG="$FAIL_DIR/actions.log"
   mkdir -p "$FIRMWARE_ROOT/update-state"
   printf 'APT_COMPLETED\n' > "$FIRMWARE_ROOT/update-state/phase"
-  export MOCK_APT_UPDATE_FAIL=0 MOCK_MANAGER_FAIL= MOCK_PREPARE_FAIL=0
-  if [[ "$failure" == manager ]]; then export MOCK_MANAGER_FAIL=manta; else export MOCK_PREPARE_FAIL=1; fi
+  export MOCK_APT_UPDATE_FAIL=0 MOCK_MANAGER_FAIL= MOCK_DFU_PREFLIGHT_FAIL=0
+  if [[ "$failure" == manager ]]; then export MOCK_MANAGER_FAIL=manta; else export MOCK_DFU_PREFLIGHT_FAIL=1; fi
   rc=0
   bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
   [[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_COMPLETED ]]
 done
+unset MOCK_DFU_PREFLIGHT_FAIL
+
+# A DFU flash failure must retain MANTA_DFU_FLASHING and must never install CB1.
+FAIL_DFU="$TMP/manta-dfu-failure"
+mkdir -p "$FAIL_DFU/home" "$FAIL_DFU/firmware-root/profiles/manta-stm32g0b1" "$FAIL_DFU/firmware-root/profiles/cb1-linux"
+export HOME="$FAIL_DFU/home" FIRMWARE_ROOT="$FAIL_DFU/firmware-root" TEST_LOG="$FAIL_DFU/actions.log"
+mkdir -p "$FIRMWARE_ROOT/update-state" "$FIRMWARE_ROOT/artifacts/manta/build" "$FIRMWARE_ROOT/artifacts/manta"
+printf 'MANTA_DFU_PENDING\n' > "$FIRMWARE_ROOT/update-state/phase"
+printf 'fake manta firmware\n' > "$FIRMWARE_ROOT/artifacts/manta/build/klipper-manta-stm32g0b1.bin"
+ln -s "$FIRMWARE_ROOT/artifacts/manta/build" "$FIRMWARE_ROOT/artifacts/manta/current"
+export MOCK_DFU_PREFLIGHT_FAIL=0 MOCK_DFU_FLASH_FAIL=1
+rc=0
+printf 'FLASH MANTA DFU\n' | bash "$ROOT/scripts/update_system.sh" --update >/dev/null 2>&1 || rc=$?
+[[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_DFU_FLASHING ]]
+! grep -q '^INSTALL_CB1 ' "$TEST_LOG"
+unset MOCK_DFU_FLASH_FAIL
 
 # CB1 installer failure must retain MANTA_VERIFIED; it must not claim COMPLETE.
 FAIL_CB1="$TMP/cb1-failure"
@@ -291,7 +319,7 @@ printf 'MANTA_VERIFIED\n' > "$FIRMWARE_ROOT/update-state/phase"
 printf 'fake cb1 executable\n' > "$FIRMWARE_ROOT/artifacts/cb1/build/klipper-mcu-cb1"
 chmod 700 "$FIRMWARE_ROOT/artifacts/cb1/build/klipper-mcu-cb1"
 ln -s "$FIRMWARE_ROOT/artifacts/cb1/build" "$FIRMWARE_ROOT/artifacts/cb1/current"
-export MOCK_MANAGER_FAIL= MOCK_PREPARE_FAIL=0 MOCK_INSTALL_FAIL=1
+export MOCK_MANAGER_FAIL= MOCK_DFU_PREFLIGHT_FAIL=0 MOCK_INSTALL_FAIL=1
 rc=0
 bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
 [[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_VERIFIED ]]
@@ -314,7 +342,7 @@ env PATH="$NO_BUILD_BIN" CI=true UPDATE_SYSTEM_TEST_MODE=1 \
   UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial" \
   UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh" \
   UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh" \
-  UPDATE_SYSTEM_MANTA_PREPARE="$SCENARIO/prepare-manta.sh" \
+  UPDATE_SYSTEM_MANTA_FLASHER="$SCENARIO/flash-manta-dfu.sh" \
   UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh" \
   UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
   HOME="$HOME" FIRMWARE_ROOT="$FIRMWARE_ROOT" \
@@ -326,7 +354,7 @@ env PATH="$NO_BUILD_BIN" CI=true UPDATE_SYSTEM_TEST_MODE=1 \
   UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial" \
   UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh" \
   UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh" \
-  UPDATE_SYSTEM_MANTA_PREPARE="$SCENARIO/prepare-manta.sh" \
+  UPDATE_SYSTEM_MANTA_FLASHER="$SCENARIO/flash-manta-dfu.sh" \
   UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh" \
   UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
   HOME="$HOME" FIRMWARE_ROOT="$FIRMWARE_ROOT" \
