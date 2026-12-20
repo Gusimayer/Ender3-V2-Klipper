@@ -494,8 +494,8 @@ maintenance_menu() {
  6) Salir
 
 Klipper Host, Moonraker, Mainsail, Crowsnest, KlipperScreen
-y System Packages (si está habilitado en Moonraker) se gestionan en
-Mainsail > Update Manager. Este menú solo programa las dos MCU.
+y la fila System (si `enable_system_updates` está habilitado en Moonraker)
+se gestionan en Mainsail > Update Manager. Este menú solo programa las dos MCU.
 MENU
         read -r -p "Selecciona una opción: " choice || return 0
         case "$choice" in
