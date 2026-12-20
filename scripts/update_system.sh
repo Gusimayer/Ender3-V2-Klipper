@@ -39,6 +39,10 @@ else
     MANTA_FLASHER="$SCRIPT_DIR/flash_manta_dfu.sh"
     CB1_INSTALLER="$SCRIPT_DIR/install_cb1_mcu.sh"
     MOONRAKER="http://127.0.0.1:7125"
+    CB1_MCU_BIN="/usr/local/bin/klipper_mcu"
+fi
+if [[ "$TEST_MODE" == 1 ]]; then
+    CB1_MCU_BIN="${UPDATE_SYSTEM_CB1_MCU_BIN:-$HOME_DIR/.mock-klipper_mcu-test}"
 fi
 
 FIRMWARE_ROOT="${FIRMWARE_ROOT:-$HOME_DIR/klipper-firmware}"
@@ -58,8 +62,11 @@ section() { printf '\n========== %s ==========\n' "$1"; }
 usage() {
     cat <<'HELP'
 Uso:
+  bash scripts/update_system.sh                 # abrir menú interactivo
+  bash scripts/update_system.sh --menu
   bash scripts/update_system.sh --check
-  bash scripts/update_system.sh --update
+  bash scripts/update_system.sh --update         # avanzar una fase
+  bash scripts/update_system.sh --update-all     # ciclo completo supervisado
   bash scripts/update_system.sh --recover-manta-dfu /ruta/al/log-dfu.log
   bash scripts/update_system.sh --help
 
@@ -68,28 +75,22 @@ Uso:
   No descarga índices, no instala paquetes, no compila y no modifica archivos.
 
 --update
-  Primera ejecución:
-    1. Valida CB1/Debian Trixie/ARM64, Klipper y ausencia de impresión.
-    2. Crea y verifica backup_full.sh.
-    3. Actualiza APT de forma selectiva (sin kernel/DTB/U-Boot/firmware Armbian).
-    4. Compila y valida la Manta; deja el firmware en espera del flasheo DFU.
+  Avanza una sola etapa del ciclo guardado. Repite el comando para continuar.
 
-  Siguiente ejecución:
-    5. Solicita confirmación FLASH MANTA DFU.
-    6. Detiene Klipper, ejecuta make flash sobre la MCU USB y espera READY.
-    7. Deja una pausa de verificación antes de tocar el firmware CB1.
+--update-all
+  Ejecuta en una sola sesión supervisada todas las fases pendientes:
+  backup, APT selectivo, build/DFU Manta, pausa de verificación Mainsail
+  e instalación MCU Linux CB1. Conserva confirmaciones específicas en cada
+  operación de riesgo. Si una fase falla, se detiene y conserva el estado.
 
-  Ejecución posterior:
-    8. Configura/compila el ejecutable Linux CB1.
-    9. Invoca el instalador transaccional, que exige su propia confirmación.
-   10. Verifica y registra la finalización.
+--menu (o ejecutar sin argumentos)
+  Abre el menú interactivo. La opción 1 ejecuta --update-all.
 
 La fase se guarda en ~/klipper-firmware/update-state/phase.
-Vuelve a ejecutar exactamente --update para reanudar; no borres ese estado.
-El flasheo DFU de la Manta usa la conexión USB entre CB1 y MCU: no requiere microSD ni pulsar botones.
-Si el proceso se interrumpe después de completar la descarga y Klipper vuelve a READY,
-usa --recover-manta-dfu con el log exacto: solo verifica evidencias y cambia la fase;
-nunca vuelve a flashear.
+No borres ni edites ese estado. Si queda en MANTA_DFU_FLASHING, no repitas
+el flasheo: revisa el log y utiliza --recover-manta-dfu solo cuando las
+evidencias de descarga completa y Klipper READY se hayan confirmado.
+El flasheo DFU de la Manta se realiza por USB; no requiere microSD ni pulsar botones.
 No reinicia el CB1.
 Las actualizaciones de Klipper Host, Moonraker, Mainsail, Crowsnest y
 KlipperScreen siguen haciéndose desde Mainsail > Update Manager.
@@ -276,6 +277,36 @@ get_state() {
     [[ -f "$STATE_FILE" ]] && cat "$STATE_FILE" || printf 'START'
 }
 
+manifest_value() {
+    local key="$1" manifest="$2"
+    [[ -s "$manifest" ]] || return 1
+    awk -F= -v wanted="$key" '$1 == wanted {sub(/^[^=]*=/, ""); print; exit}' "$manifest"
+}
+
+manta_artifact_already_installed() {
+    local artifact="$1" artifact_dir previous_dir current_commit previous_commit
+    local current_config previous_config short_commit log_file loaded_line
+    local artifact_root="$FIRMWARE_ROOT/artifacts/manta"
+
+    [[ -L "$artifact_root/previous" ]] || return 1
+    previous_dir="$(readlink -f -- "$artifact_root/previous" 2>/dev/null || true)"
+    artifact_dir="$(dirname -- "$artifact")"
+    [[ -n "$previous_dir" && -s "$previous_dir/manifest.txt" && -s "$artifact_dir/manifest.txt" ]] || return 1
+
+    current_commit="$(manifest_value source_commit "$artifact_dir/manifest.txt" 2>/dev/null || true)"
+    previous_commit="$(manifest_value source_commit "$previous_dir/manifest.txt" 2>/dev/null || true)"
+    current_config="$(manifest_value config_sha256 "$artifact_dir/manifest.txt" 2>/dev/null || true)"
+    previous_config="$(manifest_value config_sha256 "$previous_dir/manifest.txt" 2>/dev/null || true)"
+    [[ -n "$current_commit" && "$current_commit" == "$previous_commit" &&
+       -n "$current_config" && "$current_config" == "$previous_config" ]] || return 1
+
+    short_commit="${current_commit:0:8}"
+    log_file="$HOME_DIR/printer_data/logs/klippy.log"
+    [[ -s "$log_file" ]] || return 1
+    loaded_line="$(grep -E "^Loaded MCU 'mcu' .*\\(v" "$log_file" | tail -n 1 || true)"
+    [[ -n "$loaded_line" && "$loaded_line" == *"$short_commit"* ]]
+}
+
 set_state() {
     local next="$1" tmp
     mkdir -p "$STATE_DIR"
@@ -329,6 +360,12 @@ flash_manta_phase() {
     artifact="$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/current/klipper-manta-stm32g0b1.bin")"
     [[ -s "$artifact" ]] || die "No se encuentra el artefacto Manta compilado."
     bash "$MANTA_FLASHER" --check "$artifact"
+    if manta_artifact_already_installed "$artifact"; then
+        echo "La Manta ya ejecuta el mismo commit Klipper y el mismo perfil de compilación."
+        echo "Se omite el flasheo DFU; no se reescribe firmware idéntico."
+        set_state MANTA_VERIFIED
+        return 0
+    fi
     read -r -p "Escribe exactamente FLASH MANTA DFU para detener Klipper y programar la Manta: " answer
     [[ "$answer" == "FLASH MANTA DFU" ]] || die "Flasheo DFU cancelado; se conserva la fase pendiente."
     set_state MANTA_DFU_FLASHING
@@ -350,8 +387,20 @@ install_cb1_phase() {
     bash "$FIRMWARE_MANAGER" --build cb1
     artifact="$(readlink -f "$FIRMWARE_ROOT/artifacts/cb1/current/klipper-mcu-cb1")"
     [[ -s "$artifact" && -x "$artifact" ]] || die "No se encuentra el ejecutable CB1 compilado."
-    # The installer explicitly requires EUID 0; keep the orchestrator itself unprivileged.
-    sudo bash "$CB1_INSTALLER" "$artifact"
+    local artifact_hash installed_hash
+    artifact_hash="$(sha256sum "$artifact" | awk '{print $1}')"
+    if [[ -f "$CB1_MCU_BIN" ]]; then
+        installed_hash="$(sha256sum "$CB1_MCU_BIN" | awk '{print $1}')"
+    else
+        installed_hash=""
+    fi
+    if [[ -n "$installed_hash" && "$installed_hash" == "$artifact_hash" ]]; then
+        echo "La MCU Linux CB1 ya utiliza exactamente este ejecutable (SHA256 coincidente)."
+        echo "Se omite la sustitución; no se reinician servicios innecesariamente."
+    else
+        # The installer explicitly requires EUID 0; keep the orchestrator itself unprivileged.
+        sudo bash "$CB1_INSTALLER" "$artifact"
+    fi
     set_state COMPLETE
     echo "MANTENIMIENTO COMPLETADO. No se ha reiniciado el CB1."
     echo "Comprueba Mainsail, sensores, BLTouch y realiza las pruebas funcionales de forma supervisada."
@@ -462,10 +511,100 @@ run_update() {
     esac
 }
 
+run_update_all() {
+    local phase previous_phase next_phase answer
+
+    phase="$(get_state)"
+    if [[ "$phase" == COMPLETE ]]; then
+        check_platform
+        check_health 1
+        echo "El ciclo anterior figura como COMPLETE."
+        echo "Se puede iniciar otro ciclo: APT se volverá a revisar y los firmware"
+        echo "idénticos se omitirán cuando las comprobaciones de versión/perfil coincidan."
+        read -r -p "Escribe exactamente INICIAR NUEVO CICLO para continuar: " answer
+        [[ "$answer" == "INICIAR NUEVO CICLO" ]] ||
+            { echo "Nuevo ciclo cancelado; no se ha modificado el estado."; return 0; }
+        set_state START
+    fi
+
+    while true; do
+        phase="$(get_state)"
+        case "$phase" in
+            COMPLETE)
+                check_health 0
+                echo
+                echo "========== ACTUALIZACIÓN COMPLETA =========="
+                echo "APT, Manta y MCU Linux CB1 han finalizado o ya estaban actualizados."
+                echo "No se ha reiniciado el CB1."
+                return 0
+                ;;
+            MANTA_VERIFIED)
+                echo
+                echo "La Manta está comunicando y Klipper ha vuelto a READY."
+                echo "Revisa Mainsail antes de continuar con el ejecutable MCU del CB1."
+                read -r -p "Escribe exactamente MANTA VERIFICADA para continuar: " answer
+                [[ "$answer" == "MANTA VERIFICADA" ]] ||
+                    { echo "Proceso pausado en MANTA_VERIFIED. Puedes reanudar desde el menú."; return 0; }
+                ;;
+            APT_INSTALLING)
+                die "La transacción APT anterior requiere revisión manual. No se reintentará automáticamente."
+                ;;
+            MANTA_DFU_FLASHING)
+                die "El intento DFU anterior requiere verificación/recuperación explícita. No se repetirá automáticamente."
+                ;;
+        esac
+
+        previous_phase="$phase"
+        run_update
+        next_phase="$(get_state)"
+        [[ "$next_phase" != "$previous_phase" ]] ||
+            die "La fase no avanzó ($phase). Se detiene para evitar un bucle; revisa la salida y el estado guardado."
+    done
+}
+
+maintenance_menu() {
+    local choice
+    while true; do
+        cat <<'MENU'
+
+========================================================
+ Ender 3 V2 — Actualizador de mantenimiento
+ BIGTREETECH Manta E3EZ (STM32G0B1) + CB1
+========================================================
+ 1) ACTUALIZAR TODO — APT + Manta STM32 + MCU Linux CB1
+ 2) Comprobación del sistema (solo lectura)
+ 3) Diagnóstico detallado
+ 4) Estado de perfiles y artefactos de firmware
+ 5) Salir
+
+El menú no actualiza Klipper Host ni Moonraker/Mainsail:
+esas aplicaciones siguen en Mainsail > Update Manager.
+MENU
+        read -r -p "Selecciona una opción: " choice || return 0
+        case "$choice" in
+            1) run_update_all ;;
+            2) run_check ;;
+            3)
+                [[ -f "$SCRIPT_DIR/diagnose.sh" ]] || die "No se encuentra scripts/diagnose.sh."
+                bash "$SCRIPT_DIR/diagnose.sh"
+                ;;
+            4)
+                [[ -f "$FIRMWARE_MANAGER" ]] || die "No se encuentra firmware_manager.sh."
+                bash "$FIRMWARE_MANAGER" --status
+                ;;
+            5) echo "Saliendo del actualizador."; return 0 ;;
+            *) echo "Opción no válida. Selecciona 1, 2, 3, 4 o 5." >&2 ;;
+        esac
+    done
+}
+
 case "${1:-}" in
-    --help|-h) usage ;;
+    --help|-h) [[ $# -eq 1 ]] || die "Argumentos adicionales no permitidos."; usage ;;
+    --menu) [[ $# -eq 1 ]] || die "Argumentos adicionales no permitidos."; maintenance_menu ;;
     --check) [[ $# -eq 1 ]] || die "Argumentos adicionales no permitidos."; run_check ;;
     --update) [[ $# -eq 1 ]] || die "Argumentos adicionales no permitidos."; run_update ;;
+    --update-all) [[ $# -eq 1 ]] || die "Argumentos adicionales no permitidos."; run_update_all ;;
     --recover-manta-dfu) [[ $# -eq 2 ]] || die "Uso: --recover-manta-dfu /ruta/al/log-dfu.log"; recover_manta_dfu "$2" ;;
+    "") maintenance_menu ;;
     *) usage; exit 2 ;;
 esac
