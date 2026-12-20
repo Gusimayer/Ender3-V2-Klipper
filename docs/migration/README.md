@@ -115,3 +115,11 @@ La MCU de la Manta siguió usando su firmware existente. Su comunicación correc
 La migración base del sistema y la restauración selectiva quedaron completadas. Klipper cargó la configuración, configuró la MCU STM32G0B1 y la MCU Linux del CB1, y comenzó las comprobaciones de calentadores con temperaturas ambiente.
 
 Esto confirma inicialización y comunicación, no una validación completa de movimiento, homing, BLTouch, calentamiento o impresión. Esas pruebas se documentan aparte y deben realizarse de forma controlada.
+
+---
+
+## Navegación del proyecto
+
+[⌂ Inicio](../../README.md) · [← Periféricos](../peripherals/README.md) · [Siguiente → Mantenimiento](../maintenance/README.md)
+
+[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
