@@ -62,7 +62,7 @@ El menú ofrece:
 
 [**Abrir la guía paso a paso del actualizador**](docs/maintenance/GUIA-USO-SCRIPTS.md)
 
-El actualizador solo programa las dos MCU. No ejecuta APT ni actualiza Klipper Host, Moonraker, Mainsail, Crowsnest o KlipperScreen: esos componentes se mantienen desde **Mainsail → Update Manager**. Allí también puede aparecer **System Packages** para los paquetes del sistema, si `enable_system_updates` está habilitado en Moonraker. Revisa la lista antes de aplicar cambios; no actualices kernel, DTB, U-Boot o `armbian-firmware` sin un procedimiento validado para CB1.
+El actualizador solo programa las dos MCU. No ejecuta APT ni actualiza Klipper Host, Moonraker, Mainsail, Crowsnest o KlipperScreen: esos componentes se mantienen desde **Mainsail → Update Manager**. Allí también puede aparecer la fila **System** para los paquetes del sistema, si `enable_system_updates` está habilitado en Moonraker. Revisa la lista antes de aplicar cambios; no actualices kernel, DTB, U-Boot o `armbian-firmware` sin un procedimiento validado para CB1.
 
 No es desatendido: requiere supervisión presencial, confirmaciones en las operaciones delicadas y alimentación estable. No reinicia automáticamente el CB1.
 
