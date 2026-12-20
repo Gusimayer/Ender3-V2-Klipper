@@ -95,3 +95,11 @@ No reiniciar ni detener servicios mientras se ejecuta una impresión.
 ## Futuro actualizador
 
 El actualizador automático solo se considerará listo cuando incluya detección de plataforma, estado Git limpio o tratamiento explícito de cambios, backup verificado, simulación revisable, autorización explícita, comprobaciones post-actualización y recuperación documentada. No debe flashear MCU ni actualizar kernel automáticamente.
+
+---
+
+## Navegación del proyecto
+
+[⌂ Inicio](../../README.md) · [← Migración](../migration/README.md) · [Siguiente → Recuperación](../recovery/README.md)
+
+[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
