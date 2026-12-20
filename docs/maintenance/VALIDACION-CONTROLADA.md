@@ -62,7 +62,7 @@ Se añadió entrada de menú al ejecutable principal:
 bash scripts/update_system.sh
 ~~~
 
-Opción 1: APT selectivo + Manta STM32G0B1 por USB DFU + MCU Linux CB1. La opción `--update-all` utiliza la misma secuencia en una sola sesión, conservando confirmaciones y el punto de control Mainsail.
+Opción 1: backup + Manta STM32G0B1 por USB DFU + MCU Linux CB1. En la revisión posterior se retiró APT del actualizador; el mantenimiento de paquetes queda fuera de este flujo. La opción `--update-all` utiliza la misma secuencia en una sola sesión, conservando confirmaciones y el punto de control Mainsail.
 
 Pruebas automatizadas añadidas:
 - El menú aparece al ejecutar sin argumentos y puede cerrarse desde la opción 5.
@@ -96,6 +96,8 @@ GitHub Actions comprueba sintaxis Bash, ShellCheck, smoke tests, transacción/ro
 ## 7. Límites operativos
 
 - El menú es interactivo y supervisado, no apto para cron o temporizadores systemd.
+- La opción 1 actualiza exclusivamente firmware de Manta y CB1 MCU; no ejecuta APT.
+- La guía paso a paso está en `docs/maintenance/GUIA-USO-SCRIPTS.md` y se enlaza desde README y el menú.
 - Klipper Host, Moonraker, Mainsail, Crowsnest y KlipperScreen se actualizan desde Mainsail Update Manager.
 - Kernel, DTB, U-Boot y `armbian-firmware` permanecen excluidos.
 - `COMPLETE` exige `INICIAR NUEVO CICLO` para una nueva revisión; no editar el estado a mano.
