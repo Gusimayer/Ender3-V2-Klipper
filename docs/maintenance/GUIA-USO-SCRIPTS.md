@@ -10,7 +10,7 @@ Actualiza exclusivamente:
 
 Antes crea un backup de las rutas seleccionadas del CB1. Comprueba los requisitos, solicita confirmaciones antes de las operaciones delicadas y verifica que Klipper vuelve a READY.
 
-No actualiza Armbian/Debian ni las aplicaciones Klipper. Actualiza Klipper Host, Moonraker, Mainsail, Crowsnest, KlipperScreen y, cuando está habilitado, **System Packages** desde **Mainsail → Update Manager**. En Moonraker, System Packages depende de `enable_system_updates`.
+No actualiza Armbian/Debian ni las aplicaciones Klipper. Actualiza Klipper Host, Moonraker, Mainsail, Crowsnest, KlipperScreen y, cuando está habilitado, la fila **System** desde **Mainsail → Update Manager**. En Moonraker, esa fila depende de `enable_system_updates`.
 
 > Este procedimiento es específico para Ender 3 V2 + Manta E3EZ STM32G0B1 + CB1 con Debian 13 Trixie ARM64. No lo uses en otras impresoras o placas.
 
@@ -19,7 +19,7 @@ No actualiza Armbian/Debian ni las aplicaciones Klipper. Actualiza Klipper Host,
 1. No debe haber una impresión activa ni pausada. Espera a que Mainsail indique **Ready**.
 2. Mantén la impresora y el CB1 con alimentación estable.
 3. Comprueba que tienes espacio libre y conserva un backup reciente fuera del CB1.
-4. Antes de programar las MCU, actualiza desde Mainsail → Update Manager los componentes de Klipper que correspondan. Si aparece **System Packages**, revisa primero la lista de paquetes. No aceptes actualizaciones de kernel, DTB, U-Boot o `armbian-firmware` sin un procedimiento específico validado para CB1.
+4. Antes de programar las MCU, actualiza desde Mainsail → Update Manager los componentes de Klipper que correspondan. Si aparece la fila **System**, revisa primero la lista de paquetes. No aceptes actualizaciones de kernel, DTB, U-Boot o `armbian-firmware` sin un procedimiento específico validado para CB1.
 5. Conéctate al CB1 por SSH con tu usuario normal (en el equipo de referencia, `biqu`). No entres como root.
 
 ## Descargar o actualizar el repositorio
