@@ -78,3 +78,11 @@ de instalar.
 Este es el primer borrador operativo. Debe ejecutarse inicialmente solo con
 `--check`; el modo `--update` no se utilizará hasta revisar el resultado
 del diagnóstico en el CB1 y validar el comportamiento de APT en esta imagen.
+
+---
+
+## Navegación del proyecto
+
+[⌂ Inicio](../README.md) · [← Recuperación](../docs/recovery/README.md) · [Siguiente → Fin de la ruta](../README.md)
+
+[Índice de documentación](../README.md) · [Historial de cambios](../CHANGELOG.md)
