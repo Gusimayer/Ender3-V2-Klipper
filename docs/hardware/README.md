@@ -63,3 +63,11 @@ Crowsnest inicia ustreamer con `/dev/video0`, puerto local 8080, resolución 640
 - No flashear la Manta mientras la MCU existente comunique correctamente y no haya una razón técnica demostrada.
 - No asumir que una configuración de sensor equivale a hardware instalado.
 - Mantener separados los ajustes de la MCU STM32G0B1 y la MCU Linux del CB1.
+
+---
+
+## Navegación del proyecto
+
+[⌂ Inicio](../../README.md) · [← Inicio](../../README.md) · [Siguiente → Instalación](../installation/README.md)
+
+[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
