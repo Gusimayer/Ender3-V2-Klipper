@@ -1,5 +1,11 @@
 # Instalación del sistema BTT CB1
 
+**Guía paso a paso · 02 / 08 — Instalación**
+
+[01 Hardware](../hardware/README.md)  ·  **02 Instalación**  ·  [03 Configuración](../configuration/README.md)  ·  [04 Periféricos](../peripherals/README.md)  ·  [05 Migración](../migration/README.md)  ·  [06 Mantenimiento](../maintenance/README.md)  ·  [07 Recuperación](../recovery/README.md)  ·  [08 Scripts](../../scripts/README.md)
+
+---
+
 ## Imagen utilizada
 
 La instalación actual se realizó con la imagen oficial BIGTREETECH CB1 Debian 13 Klipper:
