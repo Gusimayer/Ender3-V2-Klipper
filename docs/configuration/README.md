@@ -1,5 +1,11 @@
 # Configuración Klipper, Moonraker y Mainsail
 
+**Guía paso a paso · 03 / 08 — Configuración**
+
+[01 Hardware](../hardware/README.md)  ·  [02 Instalación](../installation/README.md)  ·  **03 Configuración**  ·  [04 Periféricos](../peripherals/README.md)  ·  [05 Migración](../migration/README.md)  ·  [06 Mantenimiento](../maintenance/README.md)  ·  [07 Recuperación](../recovery/README.md)  ·  [08 Scripts](../../scripts/README.md)
+
+---
+
 ## Configuración de Klipper
 
 La configuración principal está en:
