@@ -3,7 +3,7 @@
 # update_system.sh — staged maintenance orchestrator for Ender 3 V2 / CB1.
 #
 # --check  : read-only platform/health and APT-cache inspection.
-# --update : APT + verified backup, then Manta USB-DFU flash, then CB1 MCU.
+# --update : verified backup, Manta USB-DFU flash, then CB1 MCU.
 # The Manta flash uses Klipper's make flash/flash_usb.py path; no SD card needed.
 # Application components remain managed by Mainsail Update Manager.
 
@@ -71,16 +71,16 @@ Uso:
   bash scripts/update_system.sh --help
 
 --check
-  Diagnóstico de solo lectura y simulación APT con la caché existente.
-  No descarga índices, no instala paquetes, no compila y no modifica archivos.
+  Comprueba plataforma, servicios, estado de impresión y comunicación MCU.
+  No descarga índices, no instala paquetes, no compila ni modifica archivos.
 
 --update
   Avanza una sola etapa del ciclo guardado. Repite el comando para continuar.
 
 --update-all
   Ejecuta en una sola sesión supervisada todas las fases pendientes:
-  backup, APT selectivo, build/DFU Manta, pausa de verificación Mainsail
-  e instalación MCU Linux CB1. Conserva confirmaciones específicas en cada
+  backup, build/DFU Manta, pausa de verificación Mainsail e instalación
+  MCU Linux CB1. No ejecuta operaciones APT. Conserva confirmaciones específicas en cada
   operación de riesgo. Si una fase falla, se detiene y conserva el estado.
 
 --menu (o ejecutar sin argumentos)
@@ -93,7 +93,8 @@ evidencias de descarga completa y Klipper READY se hayan confirmado.
 El flasheo DFU de la Manta se realiza por USB; no requiere microSD ni pulsar botones.
 No reinicia el CB1.
 Las actualizaciones de Klipper Host, Moonraker, Mainsail, Crowsnest y
-KlipperScreen siguen haciéndose desde Mainsail > Update Manager.
+KlipperScreen, así como los paquetes del sistema, se gestionan por separado.
+Este menú solo programa el firmware de las dos MCU.
 
 IMPORTANTE: esta versión es candidata en rama de desarrollo. No usar en
 producción hasta revisión y validación controlada.
@@ -233,44 +234,6 @@ except OSError as exc:
 print("SCHED_FIFO disponible a prioridad Klipper; política original restaurada.")
 ' 2>&1)" || die "El kernel/entorno no permite la planificación en tiempo real que necesita Klipper. Se cancela antes del backup, APT o firmware. Detalle: $output"
     printf '%s\n' "$output"
-}
-
-apt_phase() {
-    local candidate_output package
-    local -a candidates=() eligible=()
-    [[ -f "$BACKUP_SCRIPT" ]] || die "No se encuentra $BACKUP_SCRIPT."
-    section "COMPROBACIÓN DE PLANIFICACIÓN EN TIEMPO REAL"
-    sudo -v
-    check_realtime_scheduler
-    section "BACKUP PRIVILEGIADO"
-    sudo bash "$BACKUP_SCRIPT" || die "El backup falló; no se continuará."
-    section "ÍNDICES APT"
-    sudo apt-get update || die "apt-get update falló."
-    candidate_output="$(collect_upgrade_candidates)"
-    if [[ -n "$candidate_output" ]]; then mapfile -t candidates <<< "$candidate_output"; fi
-    for package in "${candidates[@]}"; do
-        [[ "$package" != "!!REMOVAL!!" ]] || die "La simulación APT propone eliminaciones."
-        if ! is_protected "$package"; then eligible+=("$package"); fi
-    done
-    printf 'Candidatos detectados: %d; elegibles: %d\n' "${#candidates[@]}" "${#eligible[@]}"
-    printf 'Exclusiones: %s\n' "${PROTECTED_PACKAGES[*]}"
-    simulate_explicit_upgrades eligible
-    if (("${#eligible[@]}" > 0)); then
-        local answer
-        read -r -p "Escribe exactamente ACTUALIZAR APT para instalar solo esos paquetes: " answer
-        [[ "$answer" == "ACTUALIZAR APT" ]] || die "Actualización APT cancelada."
-        # Persist an in-progress marker before touching dpkg. If power or the
-        # process is interrupted, the next run must stop for manual recovery
-        # instead of blindly retrying a possibly partial package transaction.
-        set_state APT_INSTALLING
-        sudo apt-get --only-upgrade install "${eligible[@]}" ||
-            die "APT falló durante la instalación; la fase queda en APT_INSTALLING para revisión manual."
-    else
-        echo "No hay paquetes APT elegibles."
-    fi
-    local audit
-    audit="$(dpkg --audit 2>&1)" || die "dpkg --audit falló tras APT: $audit"
-    [[ -z "$audit" ]] || die "DPKG informa de paquetes pendientes: $audit"
 }
 
 get_state() {
@@ -486,8 +449,11 @@ run_update() {
     fi
     case "$phase" in
         START)
-            section "FASE APT Y BACKUP"
-            apt_phase
+            section "BACKUP Y PREPARACIÓN DE FIRMWARE"
+            [[ -f "$BACKUP_SCRIPT" ]] || die "No se encuentra el script de backup."
+            sudo -v
+            check_realtime_scheduler
+            sudo bash "$BACKUP_SCRIPT" || die "El backup falló; no se continuará."
             set_state APT_COMPLETED
             phase=APT_COMPLETED
             ;;
@@ -519,7 +485,7 @@ run_update_all() {
         check_platform
         check_health 1
         echo "El ciclo anterior figura como COMPLETE."
-        echo "Se puede iniciar otro ciclo: APT se volverá a revisar y los firmware"
+        echo "Se puede iniciar otro ciclo: se revisarán los firmware"
         echo "idénticos se omitirán cuando las comprobaciones de versión/perfil coincidan."
         read -r -p "Escribe exactamente INICIAR NUEVO CICLO para continuar: " answer
         [[ "$answer" == "INICIAR NUEVO CICLO" ]] ||
@@ -546,9 +512,6 @@ run_update_all() {
                 [[ "$answer" == "MANTA VERIFICADA" ]] ||
                     { echo "Proceso pausado en MANTA_VERIFIED. Puedes reanudar desde el menú."; return 0; }
                 ;;
-            APT_INSTALLING)
-                die "La transacción APT anterior requiere revisión manual. No se reintentará automáticamente."
-                ;;
             MANTA_DFU_FLASHING)
                 die "El intento DFU anterior requiere verificación/recuperación explícita. No se repetirá automáticamente."
                 ;;
@@ -568,17 +531,19 @@ maintenance_menu() {
         cat <<'MENU'
 
 ========================================================
- Ender 3 V2 — Actualizador de mantenimiento
+ Ender 3 V2 — Mantenimiento de firmware Klipper
  BIGTREETECH Manta E3EZ (STM32G0B1) + CB1
 ========================================================
- 1) ACTUALIZAR TODO — APT + Manta STM32 + MCU Linux CB1
- 2) Comprobación del sistema (solo lectura)
- 3) Diagnóstico detallado
- 4) Estado de perfiles y artefactos de firmware
- 5) Salir
+ 1) ACTUALIZAR FIRMWARE — Manta STM32 + MCU Linux CB1
+ 2) Comprobación previa (solo lectura)
+ 3) Diagnóstico del sistema
+ 4) Estado de firmware y perfiles
+ 5) Ayuda paso a paso
+ 6) Salir
 
-El menú no actualiza Klipper Host ni Moonraker/Mainsail:
-esas aplicaciones siguen en Mainsail > Update Manager.
+Klipper Host, Moonraker, Mainsail, Crowsnest, KlipperScreen
+y los paquetes del sistema se actualizan por separado.
+Este menú solo programa las dos MCU.
 MENU
         read -r -p "Selecciona una opción: " choice || return 0
         case "$choice" in
@@ -592,8 +557,25 @@ MENU
                 [[ -f "$FIRMWARE_MANAGER" ]] || die "No se encuentra firmware_manager.sh."
                 bash "$FIRMWARE_MANAGER" --status
                 ;;
-            5) echo "Saliendo del actualizador."; return 0 ;;
-            *) echo "Opción no válida. Selecciona 1, 2, 3, 4 o 5." >&2 ;;
+            5)
+                cat <<'HELP'
+
+AYUDA RÁPIDA
+1. Actualiza Klipper Host y los servicios desde Mainsail > Update Manager.
+2. Espera a que Mainsail muestre Ready y la impresora esté en reposo.
+3. En SSH: cd ~/Ender3-V2-Klipper
+4. Ejecuta: bash scripts/update_system.sh
+5. Selecciona 2 para realizar la comprobación previa.
+6. Si pasa todas las comprobaciones, selecciona 1.
+7. Revisa Mainsail cuando el actualizador se detenga y confirma solo si indica Ready.
+8. Al terminar, comprueba sensores, BLTouch, movimientos y una impresión de prueba supervisada.
+
+No antepongas sudo al comando completo. No apagues el CB1 durante el proceso.
+Consulta docs/maintenance/GUIA-USO-SCRIPTS.md para instrucciones completas.
+HELP
+                ;;
+            6) echo "Saliendo del actualizador."; return 0 ;;
+            *) echo "Opción no válida. Selecciona 1, 2, 3, 4, 5 o 6." >&2 ;;
         esac
     done
 }
