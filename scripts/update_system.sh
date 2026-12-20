@@ -86,7 +86,7 @@ evidencias de descarga completa y Klipper READY se hayan confirmado.
 El flasheo DFU de la Manta se realiza por USB; no requiere microSD ni pulsar botones.
 No reinicia el CB1.
 Las actualizaciones de Klipper Host, Moonraker, Mainsail, Crowsnest y
-KlipperScreen y los paquetes del sistema (si Moonraker habilita System Packages)
+KlipperScreen y los paquetes del sistema (fila System, si está habilitada)
 se gestionan en Mainsail > Update Manager. Este menú solo programa las dos MCU.
 
 IMPORTANTE: úsalo solo en el hardware indicado y con supervisión presencial.
@@ -514,7 +514,7 @@ MENU
 
 AYUDA RÁPIDA
 1. En Mainsail > Update Manager, actualiza Klipper Host y los servicios.
-2. Si aparece System Packages, revisa la lista antes de actualizar. No aceptes
+2. Si aparece la fila System, revisa la lista de paquetes antes de actualizar. No aceptes
    kernel, DTB, U-Boot ni armbian-firmware sin un procedimiento específico validado.
 3. Espera a que Mainsail muestre Ready y la impresora esté en reposo.
 4. En SSH: cd ~/Ender3-V2-Klipper
