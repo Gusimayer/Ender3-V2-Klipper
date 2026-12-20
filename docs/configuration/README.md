@@ -85,3 +85,11 @@ El fragmento de registro del 19 de diciembre de 2026 mostró:
 - Retransmisiones contabilizadas: 9 en Manta y 0 en CB1 en el intervalo mostrado.
 
 Esto acredita carga de configuración y comunicación básica. No sustituye a las pruebas funcionales completas de impresión.
+
+---
+
+## Navegación del proyecto
+
+[⌂ Inicio](../../README.md) · [← Instalación](../installation/README.md) · [Siguiente → Periféricos](../peripherals/README.md)
+
+[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
