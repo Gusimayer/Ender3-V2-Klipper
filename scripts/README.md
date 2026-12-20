@@ -83,6 +83,6 @@ del diagnóstico en el CB1 y validar el comportamiento de APT en esta imagen.
 
 ## Navegación del proyecto
 
-[⌂ Inicio](../README.md) · [← Recuperación](../docs/recovery/README.md) · [Siguiente → Fin de la ruta](../README.md)
+[⌂ Inicio](../README.md) · [← Recuperación](../docs/recovery/README.md) · [Siguiente → Fin · Historial](../CHANGELOG.md)
 
-[Índice de documentación](../README.md) · [Historial de cambios](../CHANGELOG.md)
+[Índice de documentación](../README.md)
