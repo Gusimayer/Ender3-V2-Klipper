@@ -237,7 +237,11 @@ grep -q '^SUDO bash .*/install-cb1.sh ' "$TEST_LOG"
 before="$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")"
 bash "$ROOT/scripts/update_system.sh" --update
 after="$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")"
-[[ "$before" == "$after" ]]
+if [[ "$before" != "$after" ]]; then
+  echo "Idempotency failure: INSTALL_CB1 count changed from $before to $after." >&2
+  cat "$TEST_LOG" >&2
+  exit 1
+fi
 
 # The full updater can continue all remaining stages in one supervised session.
 if ! printf 'INICIAR NUEVO CICLO\nACTUALIZAR APT\nFLASH MANTA DFU\nMANTA VERIFICADA\n' |
