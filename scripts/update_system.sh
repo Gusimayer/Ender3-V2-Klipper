@@ -370,21 +370,15 @@ install_cb1_phase() {
 }
 
 run_check() {
-    section "COMPROBACIÓN SIN CAMBIOS"
+    section "COMPROBACIÓN PREVIA — SOLO LECTURA"
     check_platform
     check_health 0
-    local candidate_output package
-    local -a candidates=() eligible=()
-    candidate_output="$(collect_upgrade_candidates)"
-    if [[ -n "$candidate_output" ]]; then mapfile -t candidates <<< "$candidate_output"; fi
-    for package in "${candidates[@]}"; do
-        [[ "$package" != "!!REMOVAL!!" ]] || die "La simulación APT propone eliminaciones."
-        if ! is_protected "$package"; then eligible+=("$package"); fi
-    done
-    printf 'Candidatos APT: %d; elegibles: %d\n' "${#candidates[@]}" "${#eligible[@]}"
-    simulate_explicit_upgrades eligible
+    local serial
+    serial="$(find "$SERIAL_BY_ID_DIR" -maxdepth 1 -type l -name '*stm32g0b1xx*' -print -quit 2>/dev/null || true)"
+    [[ -n "$serial" ]] || die "No se detecta la Manta STM32G0B1."
+    printf 'Manta detectada: %s\n' "$serial"
     printf 'Fase guardada: %s\n' "$(get_state)"
-    echo "CHECK COMPLETADO: no se han realizado cambios."
+    echo "COMPROBACIÓN COMPLETADA: no se han realizado cambios."
 }
 
 recover_manta_dfu() {
