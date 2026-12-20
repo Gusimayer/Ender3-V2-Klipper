@@ -1,5 +1,11 @@
 # Hardware
 
+**Guía paso a paso · 01 / 08 — Hardware**
+
+**01 Hardware**  ·  [02 Instalación](../installation/README.md)  ·  [03 Configuración](../configuration/README.md)  ·  [04 Periféricos](../peripherals/README.md)  ·  [05 Migración](../migration/README.md)  ·  [06 Mantenimiento](../maintenance/README.md)  ·  [07 Recuperación](../recovery/README.md)  ·  [08 Scripts](../../scripts/README.md)
+
+---
+
 ## Plataforma
 
 | Componente | Identificación |
