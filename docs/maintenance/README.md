@@ -100,6 +100,6 @@ El actualizador automático solo se considerará listo cuando incluya detección
 
 ## Navegación del proyecto
 
-[⌂ Inicio](../../README.md) · [← Migración](../migration/README.md) · [Siguiente → Recuperación](../recovery/README.md)
+[⌂ Inicio](../../README.md) · [← Migración](../migration/README.md) · [Siguiente → 07 · Recuperación](../recovery/README.md)
 
-[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
+[Índice de documentación](../README.md) · [Índice técnico](../README.md)
