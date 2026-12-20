@@ -1,5 +1,11 @@
 # Scripts — menú de herramientas
 
+**Guía paso a paso · 08 / 08 — Scripts**
+
+[01 Hardware](../docs/hardware/README.md)  ·  [02 Instalación](../docs/installation/README.md)  ·  [03 Configuración](../docs/configuration/README.md)  ·  [04 Periféricos](../docs/peripherals/README.md)  ·  [05 Migración](../docs/migration/README.md)  ·  [06 Mantenimiento](../docs/maintenance/README.md)  ·  [07 Recuperación](../docs/recovery/README.md)  ·  **08 Scripts**
+
+---
+
 [⌂ Inicio del proyecto](../README.md) · [← Recuperación](../docs/recovery/README.md) · [Siguiente → Historial](../CHANGELOG.md)
 
 Este apartado reúne las herramientas disponibles para administrar la Ender 3 V2 con Manta E3EZ + CB1.
