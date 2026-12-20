@@ -36,6 +36,6 @@ La prueba de visualización y el ajuste final de FPS siguen pendientes.
 
 ## Navegación del proyecto
 
-[⌂ Inicio](../../README.md) · [← Configuración](../configuration/README.md) · [Siguiente → Migración](../migration/README.md)
+[⌂ Inicio](../../README.md) · [← Configuración](../configuration/README.md) · [Siguiente → 05 · Migración](../migration/README.md)
 
-[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
+[Índice de documentación](../README.md) · [Índice técnico](../README.md)
