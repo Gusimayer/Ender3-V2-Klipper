@@ -249,10 +249,14 @@ grep -q 'ACTUALIZACIÓN COMPLETA' "$SCENARIO/update-all.log"
 [[ "$(grep -c '^MANTA_DFU --flash ' "$TEST_LOG")" -eq 2 ]]
 [[ "$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")" -eq 2 ]]
 
-# Declining a new cycle leaves COMPLETE intact.
-printf 'NO\\n' | bash "$ROOT/scripts/update_system.sh" --update-all >"$SCENARIO/cancel-new-cycle.log"
+# Declining a new cycle leaves COMPLETE intact and performs no actions.
+lines_before="$(wc -l < "$TEST_LOG")"
+printf 'NO\n' | bash "$ROOT/scripts/update_system.sh" --update-all >"$SCENARIO/cancel-new-cycle.log"
 [[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == COMPLETE ]]
-backups_before="$(grep -c '^BACKUP
+lines_after="$(wc -l < "$TEST_LOG")"
+[[ "$lines_before" == "$lines_after" ]]
+
+# An interrupted state may be recovered only with a matching DFU log and READY checks.
 RECOVER_LOG="$FIRMWARE_ROOT/update-logs/manta-dfu-20261220-133157-13910.log"
 cat > "$RECOVER_LOG" <<'LOG'
 Downloading element to address = 0x08002000, size = 47384
