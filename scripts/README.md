@@ -4,7 +4,7 @@ Herramientas para Ender 3 V2 con BIGTREETECH Manta E3EZ (STM32G0B1) y CB1. Utili
 
 ## Guía paso a paso
 
-Lee [docs/maintenance/GUIA-USO-SCRIPTS.md](../docs/maintenance/GUIA-USO-SCRIPTS.md) antes de ejecutar operaciones modificadoras. Describe instalación, menú, confirmaciones, fases y recuperación.
+Empieza por [la guía paso a paso](../docs/maintenance/GUIA-USO-SCRIPTS.md). Está escrita para seguir el procedimiento sin conocimientos previos de Linux.
 
 ## Actualizador con menú interactivo
 
@@ -19,11 +19,12 @@ También puedes abrirlo con `--menu`.
 
 ### Opciones del menú
 
-1. **Actualizar todo:** APT selectivo + firmware Manta STM32G0B1 por USB DFU + ejecutable MCU Linux CB1.
+1. **Actualizar firmware:** backup + firmware Manta STM32G0B1 por USB DFU + ejecutable MCU Linux CB1.
 2. **Comprobación:** preflight de solo lectura.
 3. **Diagnóstico:** informe del sistema y servicios.
 4. **Estado:** perfiles y artefactos compilados.
-5. **Salir.**
+5. **Ayuda paso a paso.**
+6. **Salir.**
 
 La opción 1 avanza por todas las fases pendientes en una sola sesión. Conserva confirmaciones y un punto de revisión Mainsail antes de la MCU CB1. No requiere repetir manualmente el comando entre las fases.
 
@@ -49,7 +50,7 @@ Confirmaciones literales:
 - `INSTALAR CB1 MCU`, si cambia el ejecutable instalado.
 - `MANTA DFU RECUPERADO`, para reconciliación DFU.
 
-El orquestador excluye kernel, DTB, U-Boot y `armbian-firmware`; no ejecuta `full-upgrade` ni `dist-upgrade`. Tampoco actualiza Klipper Host, Moonraker, Mainsail, Crowsnest o KlipperScreen, ni reinicia el CB1. Es interactivo: no programar con cron ni temporizadores.
+El orquestador no ejecuta APT ni gestiona paquetes del sistema. Tampoco actualiza Klipper Host, Moonraker, Mainsail, Crowsnest o KlipperScreen, ni reinicia el CB1. Es interactivo: no programar con cron ni temporizadores.
 
 La fase persistente está en `~/klipper-firmware/update-state/phase`. No editarla ni borrarla manualmente. Si APT quedó en `APT_INSTALLING` o DFU en `MANTA_DFU_FLASHING`, el script se detiene para revisión/recuperación explícita.
 
