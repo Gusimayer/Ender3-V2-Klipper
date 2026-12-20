@@ -38,24 +38,33 @@ No se publican credenciales, direcciones privadas, claves SSH ni copias completa
 
 La confirmación visual en Mainsail de las versiones MCU posteriores a la instalación debe anotarse al completar las pruebas funcionales.
 
-## Actualizador con menú
+## Empieza aquí — menú de mantenimiento
 
-Desde la raíz del repositorio:
+Para utilizar el actualizador de firmware, entra por SSH al CB1 y ejecuta:
 
 ~~~bash
 cd ~/Ender3-V2-Klipper
 bash scripts/update_system.sh
 ~~~
 
-La opción 1 coordina APT selectivo, firmware Manta STM32G0B1 por USB DFU y MCU Linux CB1 en una sola sesión supervisada. Mantiene confirmaciones y un punto de control Mainsail. Las opciones adicionales ejecutan preflight, diagnóstico y estado de perfiles.
+El menú ofrece:
 
-- No actualiza Klipper Host, Moonraker, Mainsail, Crowsnest ni KlipperScreen; se gestionan desde Mainsail → Update Manager.
-- Excluye kernel, DTB, U-Boot y `armbian-firmware`.
-- No reinicia automáticamente el CB1.
-- No es desatendido ni debe programarse con cron/systemd timer.
-- Una nueva ejecución desde `COMPLETE` exige `INICIAR NUEVO CICLO` y omite MCU que ya coincidan por commit/perfil o SHA256.
+| Opción | Función |
+|---|---|
+| 1. Actualizar firmware | Backup y actualización supervisada de Manta STM32G0B1 y MCU Linux CB1 |
+| 2. Comprobación previa | Comprueba los requisitos sin modificar el equipo |
+| 3. Diagnóstico | Informe técnico del sistema |
+| 4. Estado de firmware | Perfiles y artefactos compilados |
+| 5. Ayuda paso a paso | Instrucciones dentro del menú |
+| 6. Salir | Cierra el menú |
 
-Consulta la [guía paso a paso del actualizador](docs/maintenance/GUIA-USO-SCRIPTS.md).
+**Uso recomendado:** selecciona primero la opción 2. Si las comprobaciones terminan correctamente, vuelve al menú y selecciona la opción 1.
+
+[**Abrir la guía paso a paso del actualizador**](docs/maintenance/GUIA-USO-SCRIPTS.md)
+
+El actualizador solo programa las dos MCU. No ejecuta APT y no actualiza Klipper Host, Moonraker, Mainsail, Crowsnest ni KlipperScreen; las aplicaciones Klipper se mantienen desde **Mainsail → Update Manager**. Los paquetes del sistema operativo se mantienen por separado.
+
+No es desatendido: requiere supervisión presencial, confirmaciones en las operaciones delicadas y alimentación estable. No reinicia automáticamente el CB1.
 
 ## Validación funcional
 
