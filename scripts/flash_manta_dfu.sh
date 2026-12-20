@@ -8,14 +8,14 @@ set -Eeuo pipefail
 export LC_ALL=C
 umask 077
 
-HOME_DIR="\${HOME:-/home/biqu}"
-FIRMWARE_ROOT="\${FIRMWARE_ROOT:-$HOME_DIR/klipper-firmware}"
-KLIPPER_DIR="\${KLIPPER_DIR:-$HOME_DIR/klipper}"
+HOME_DIR="${HOME:-/home/biqu}"
+FIRMWARE_ROOT="${FIRMWARE_ROOT:-$HOME_DIR/klipper-firmware}"
+KLIPPER_DIR="${KLIPPER_DIR:-$HOME_DIR/klipper}"
 MANTA_WT="$FIRMWARE_ROOT/worktrees/manta-stm32g0b1"
 PROFILE="$FIRMWARE_ROOT/profiles/manta-stm32g0b1"
 ARTIFACTS="$FIRMWARE_ROOT/artifacts/manta"
-SERIAL_BY_ID_DIR="\${MANTA_SERIAL_BY_ID_DIR:-/dev/serial/by-id}"
-MOONRAKER="\${MOONRAKER_URL:-http://127.0.0.1:7125}"
+SERIAL_BY_ID_DIR="${MANTA_SERIAL_BY_ID_DIR:-/dev/serial/by-id}"
+MOONRAKER="${MOONRAKER_URL:-http://127.0.0.1:7125}"
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
@@ -49,9 +49,9 @@ find_manta_device() {
         find "$SERIAL_BY_ID_DIR" -maxdepth 1 -type l \
             -name 'usb-Klipper_stm32g0b1xx*' -print 2>/dev/null | sort
     )
-    (("\${#devices[@]}" == 1)) ||
-        die "Se esperaba exactamente una Manta STM32G0B1 en $SERIAL_BY_ID_DIR; detectadas: \${#devices[@]}."
-    MANTA_DEVICE="\${devices[0]}"
+    (("${#devices[@]}" == 1)) ||
+        die "Se esperaba exactamente una Manta STM32G0B1 en $SERIAL_BY_ID_DIR; detectadas: ${#devices[@]}."
+    MANTA_DEVICE="${devices[0]}"
     MANTA_TTY="$(readlink -f -- "$MANTA_DEVICE")"
     [[ -c "$MANTA_TTY" ]] || die "El dispositivo Manta no apunta a un puerto serie válido: $MANTA_DEVICE"
     [[ -r "$MANTA_DEVICE" && -w "$MANTA_DEVICE" ]] ||
@@ -201,7 +201,7 @@ flash() {
     echo "Registro: $flash_log"
     set +e
     timeout --signal=INT --kill-after=5 90s make -C "$MANTA_WT" flash "FLASH_DEVICE=$MANTA_DEVICE" 2>&1 | tee "$flash_log"
-    flash_status="\${PIPESTATUS[0]}"
+    flash_status="${PIPESTATUS[0]}"
     set -e
 
     if (( flash_status != 0 )); then
