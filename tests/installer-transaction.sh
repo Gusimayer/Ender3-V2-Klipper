@@ -38,7 +38,19 @@ MOCK_SYSTEMCTL
 cat > "$MOCK/curl" <<'MOCK_CURL'
 #!/usr/bin/env bash
 case "$*" in
-  */printer/info) printf '{"result":{"state":"ready"}}' ;;
+  */printer/info)
+    state_file="$MOCK_STATE_DIR/ready-attempts"
+    attempts=0
+    [[ ! -f "$state_file" ]] || attempts="$(cat "$state_file")"
+    attempts=$((attempts + 1))
+    printf '%s\\n' "$attempts" > "$state_file"
+    delay="${MOCK_READY_DELAY:-0}"
+    if [[ "$attempts" -gt 1 && "$attempts" -le $((delay + 1)) ]]; then
+      printf '{"result":{"state":"startup"}}'
+    else
+      printf '{"result":{"state":"ready"}}'
+    fi
+    ;;
   *print_stats=state*) printf '{"result":{"status":{"print_stats":{"state":"standby"}}}}' ;;
   *) exit 91 ;;
 esac
@@ -97,6 +109,7 @@ run_installer() {
     FAIL_START_ALWAYS_SERVICE="${FAIL_START_ALWAYS_SERVICE:-}" \
     FAIL_BACKUP_COPY="${FAIL_BACKUP_COPY:-0}" FAIL_REPLACE_MV="${FAIL_REPLACE_MV:-0}" \
     FAIL_RT_SCHEDULER="${FAIL_RT_SCHEDULER:-0}" \
+    MOCK_READY_DELAY="${MOCK_READY_DELAY:-0}" \
     bash "$ROOT/scripts/install_cb1_mcu.sh" "$dir/new-artifact"
 }
 # Scheduler failure must block before services stop or the executable changes.
@@ -118,6 +131,15 @@ cmp -s "$TMP/success/klipper_mcu" "$TMP/success/new-artifact"
 [[ "$(cat "$TMP/success/state/services/klipper-mcu")" == active ]]
 compgen -G "$TMP/success/klipper_mcu.previous-*" >/dev/null || { echo "FAIL: success case did not retain previous binary." >&2; exit 1; }
 echo "PASS: installer successful replacement and previous-binary retention."
+
+# Klipper may need several seconds after both services start. The installer
+# must poll Moonraker until READY instead of treating an initial startup state
+# as a failed installation.
+init_case "$TMP/delayed-ready"
+MOCK_READY_DELAY=4 run_installer "$TMP/delayed-ready" >"$TMP/delayed-ready/output.log"
+cmp -s "$TMP/delayed-ready/klipper_mcu" "$TMP/delayed-ready/new-artifact"
+grep -q 'Klipper READY confirmado' "$TMP/delayed-ready/output.log"
+echo "PASS: installer waits for delayed Klipper READY."
 
 init_case "$TMP/rollback"
 rc=0
