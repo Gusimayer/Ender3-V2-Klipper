@@ -2,7 +2,7 @@
 #
 # update_system.sh — staged maintenance orchestrator for Ender 3 V2 / CB1.
 #
-# --check  : read-only platform/health and APT-cache inspection.
+# --check  : read-only platform, service and MCU checks.
 # --update : verified backup, Manta USB-DFU flash, then CB1 MCU.
 # The Manta flash uses Klipper's make flash/flash_usb.py path; no SD card needed.
 # Application components remain managed by Mainsail Update Manager.
@@ -73,8 +73,8 @@ Uso:
 --update-all
   Ejecuta en una sola sesión supervisada todas las fases pendientes:
   backup, build/DFU Manta, pausa de verificación Mainsail e instalación
-  MCU Linux CB1. No ejecuta operaciones APT. Conserva confirmaciones específicas en cada
-  operación de riesgo. Si una fase falla, se detiene y conserva el estado.
+  MCU Linux CB1. No ejecuta operaciones APT. Conserva confirmaciones específicas
+  en cada operación de riesgo. Si una fase falla, se detiene y conserva el estado.
 
 --menu (o ejecutar sin argumentos)
   Abre el menú interactivo. La opción 1 ejecuta --update-all.
@@ -95,14 +95,6 @@ HELP
 }
 
 section() { printf '\n========== %s ==========\n' "$1"; }
-
-is_protected() {
-    local candidate="$1" protected
-    for protected in "${PROTECTED_PACKAGES[@]}"; do
-        [[ "$candidate" == "$protected" ]] && return 0
-    done
-    return 1
-}
 
 check_platform() {
     [[ "$EUID" -ne 0 ]] || die "Ejecuta como usuario biqu, no con sudo delante de todo el script."
@@ -193,7 +185,7 @@ except OSError as exc:
     sys.exit(2)
 
 print("SCHED_FIFO disponible a prioridad Klipper; política original restaurada.")
-' 2>&1)" || die "El kernel/entorno no permite la planificación en tiempo real que necesita Klipper. Se cancela antes del backup, APT o firmware. Detalle: $output"
+' 2>&1)" || die "El kernel/entorno no permite la planificación en tiempo real que necesita Klipper. Se cancela antes del backup o firmware. Detalle: $output"
     printf '%s\n' "$output"
 }
 
@@ -406,7 +398,7 @@ run_update() {
             sudo -v
             check_realtime_scheduler
             sudo bash "$BACKUP_SCRIPT" || die "El backup falló; no se continuará."
-            set_state APT_COMPLETED
+            set_state FIRMWARE_PREPARED
             phase=APT_COMPLETED
             ;;
         APT_COMPLETED)
