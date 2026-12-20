@@ -120,6 +120,6 @@ Esto confirma inicialización y comunicación, no una validación completa de mo
 
 ## Navegación del proyecto
 
-[⌂ Inicio](../../README.md) · [← Periféricos](../peripherals/README.md) · [Siguiente → Mantenimiento](../maintenance/README.md)
+[⌂ Inicio](../../README.md) · [← Periféricos](../peripherals/README.md) · [Siguiente → 06 · Mantenimiento](../maintenance/README.md)
 
-[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
+[Índice de documentación](../README.md) · [Índice técnico](../README.md)
