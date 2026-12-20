@@ -50,36 +50,40 @@ La versión visual de ambas MCU en Mainsail después de la instalación debe reg
 
 El backup contiene rutas seleccionadas, no es una imagen completa de la microSD, no contiene todos los paquetes .deb y no se ha probado una restauración bare-metal. Debe conservarse también fuera del CB1.
 
-## 3. Menú interactivo añadido
+## 3. Menú interactivo y alcance actual
 
-La entrada normal ahora es:
+La entrada normal es:
 
 ~~~bash
 cd ~/Ender3-V2-Klipper
 bash scripts/update_system.sh
 ~~~
 
-Opciones:
-1. Actualizar todo: APT selectivo + Manta STM32G0B1 + MCU Linux CB1.
-2. Comprobación sin cambios.
-3. Diagnóstico detallado.
-4. Estado de perfiles y artefactos.
-5. Salir.
+El menú actual ofrece:
+1. Actualizar firmware: backup + Manta STM32G0B1 por USB DFU + MCU Linux CB1.
+2. Comprobación previa, solo lectura.
+3. Diagnóstico del sistema.
+4. Estado de firmware y perfiles.
+5. Ayuda paso a paso.
+6. Salir.
 
-La opción 1 ejecuta las fases pendientes en una sola sesión supervisada. No elimina las confirmaciones:
-- `ACTUALIZAR APT`, si hay paquetes elegibles.
+La opción 1 actualiza exclusivamente las dos MCU. **Ya no ejecuta APT**. Klipper Host, Moonraker, Mainsail, Crowsnest y KlipperScreen siguen gestionándose desde Mainsail → Update Manager; los paquetes del sistema operativo se mantienen por separado.
+
+Se mantienen las confirmaciones:
 - `FLASH MANTA DFU`, si la Manta necesita firmware nuevo.
 - `MANTA VERIFICADA`, después de comprobar visualmente Mainsail.
 - `INSTALAR CB1 MCU`, si cambia el ejecutable instalado.
 
-Tras una ejecución completa, una nueva opción 1 requiere `INICIAR NUEVO CICLO`. Para evitar operaciones innecesarias, la implementación compara el commit/perfil Manta con el artefacto anterior y la versión comunicada por Klipper; para CB1 compara el SHA256 del binario instalado con el nuevo artefacto. El flujo no actualiza Klipper Host ni Moonraker/Mainsail; siguen en Mainsail Update Manager.
+Tras una ejecución completa, una nueva opción 1 requiere `INICIAR NUEVO CICLO`. Para evitar operaciones innecesarias, la implementación compara el commit/perfil Manta con el artefacto anterior y la versión comunicada por Klipper; para CB1 compara el SHA256 del binario instalado con el nuevo artefacto.
+
+La guía de uso para principiantes está en [GUIA-USO-SCRIPTS.md](GUIA-USO-SCRIPTS.md) y es el punto de entrada recomendado.
 
 ## 4. Correcciones de seguridad y robustez
 
 - Flasheo Manta por USB DFU, sin microSD ni botón.
 - Recuperación DFU restringida a logs que demuestran descarga completa y sistema READY; no repite escritura.
 - Orquestador normal con sudo solo para operaciones privilegiadas.
-- Preflight SCHED_FIFO antes del backup/APT/firmware y antes de sustituir el MCU CB1.
+- Preflight SCHED_FIFO antes del backup/firmware y antes de sustituir el MCU CB1.
 - Backup privilegiado con manifiesto, gzip, estructura TAR y SHA256.
 - Instalador CB1 conserva el binario anterior y usa sustitución atómica.
 - Espera de hasta 45 segundos, consultando Moonraker, para distinguir un arranque lento (`startup`) de un fallo real.
