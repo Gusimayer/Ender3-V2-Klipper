@@ -1,15 +1,26 @@
 # Mantenimiento y actualizaciones
 
-## Objetivo
+[⌂ Inicio del proyecto](../../README.md) · [← Migración](../migration/README.md) · [Siguiente → Recuperación](../recovery/README.md)
 
-Mantener la Ender 3 V2 con BIGTREETECH Manta E3EZ + CB1 mediante procedimientos verificables, separados por componente y con recuperación disponible antes de cualquier operación de riesgo.
+Esta sección explica cómo mantener la Ender 3 V2 con BIGTREETECH Manta E3EZ + CB1 con procedimientos seguros, verificables y separados por componente.
+
+## Menú de mantenimiento
+
+| Ruta | Para qué sirve |
+|---|---|
+| [Diagnóstico](../../scripts/diagnose.sh) | Recoger el estado del sistema sin modificarlo |
+| [Copias de seguridad](../recovery/README.md) | Preparar y verificar copias antes de intervenir |
+| [Scripts de mantenimiento](../../scripts/README.md) | Consultar las herramientas incluidas en el repositorio |
+| [Actualizador automático de MCU](https://github.com/Gusimayer/Ender3-V2-Klipper/blob/maintenance/update-system-v2/docs/maintenance/GUIA-USO-SCRIPTS.md) | Actualizar la Manta STM32G0B1 y la MCU Linux CB1 desde su rama específica |
+
+> **Importante:** el actualizador automático de MCU está publicado en la rama `maintenance/update-system-v2`, no en `main`. Es para la combinación Ender 3 V2 + Manta E3EZ STM32G0B1 + CB1. Lee la guía completa y sigue sus comprobaciones antes de ejecutarlo. Requiere supervisión presencial.
 
 ## Capas que deben tratarse por separado
 
 1. Sistema operativo Debian/Armbian del CB1.
-2. Klipper host (Python en el CB1).
+2. Klipper host.
 3. Moonraker.
-4. Mainsail (archivos estáticos servidos por Nginx).
+4. Mainsail.
 5. Crowsnest y otros servicios auxiliares.
 6. Firmware de la MCU Linux del CB1.
 7. Firmware STM32G0B1 de la Manta E3EZ.
@@ -18,14 +29,7 @@ Una actualización de Klipper host no implica que deban flashearse de inmediato 
 
 ## Diagnóstico de solo lectura
 
-Usar [scripts/diagnose.sh](../../scripts/diagnose.sh) para recoger una fotografía del sistema. El script consulta versiones, repositorios, servicios, dispositivos MCU, espacio y estado APT desde la caché local. No ejecuta `apt update`, no instala paquetes, no reinicia servicios ni modifica archivos.
-
-```bash
-chmod +x diagnose.sh
-./diagnose.sh
-```
-
-Revisar el informe antes de compartirlo y eliminar credenciales, tokens, direcciones privadas y otros datos sensibles.
+Usar [scripts/diagnose.sh](../../scripts/diagnose.sh) para recoger una fotografía del sistema. Revisar el informe y retirar los datos privados antes de compartirlo.
 
 ## Copias de seguridad
 
@@ -33,73 +37,20 @@ Antes de actualizar un componente:
 - Comprobar que no hay una impresión activa.
 - Revisar el estado Git y conservar los cambios locales.
 - Crear un backup fechado.
-- Verificar gzip y estructura tar, y calcular SHA256.
+- Verificar gzip, estructura TAR y SHA256.
 - Comprobar que el destino tiene espacio suficiente.
 
-El script [backup.sh](../../scripts/backup.sh) respalda los datos de impresión y árboles de trabajo de componentes presentes. No es una imagen completa de microSD ni demuestra por sí solo que la restauración haya sido probada. Para preservar servicios, configuración del sistema, paquetes y archivos de arranque se necesita una copia más amplia, documentada por separado.
+El backup no es una imagen completa de microSD ni demuestra por sí solo que se haya probado una restauración bare-metal.
 
-## Actualización registrada — 19 de diciembre de 2026
+## Estado de mantenimiento registrado
 
-Equipo: Ender 3 V2, BIGTREETECH Manta E3EZ (STM32G0B1) y CB1, Debian 13 Trixie ARM64.
+El 19 de diciembre de 2026 se actualizó Klipper host y se verificó la comunicación con ambas MCU. El firmware de la Manta y del CB1 se conservó en aquella fase. Consulta [Configuración](../configuration/README.md) y el [historial](../../CHANGELOG.md) para el detalle de versiones y comprobaciones.
 
-### Estado de la plataforma después de la actualización
+## Seguridad
 
-| Componente | Estado registrado |
-|---|---|
-| Host Klipper | `v0.14.0-17-g9ef7a5b0` |
-| Firmware MCU Manta | `v0.13.0-628-g373f200ca` |
-| Firmware MCU Linux CB1 | `v0.13.0-636-g293e1e9d` |
-| Moonraker | `v0.11.0-11-g73e8d797` |
-| KlipperScreen | `v0.4.8-60-gc198419f` |
-| Crowsnest | `v5.0.12-3-g13d772b1` |
-| Mainsail | Se descargó y verificó el paquete 2.19.0; confirmar despliegue y versión efectiva en la interfaz antes de darlo por aplicado. |
-
-La actualización del host Klipper fue confirmada por la API de Moonraker: estado `ready`, versión `v0.14.0-17-g9ef7a5b0`. La conexión con la Manta y la MCU Linux CB1 estaba activa. En el fragmento de estadísticas revisado no se observaron bytes inválidos; se contabilizaron 9 retransmisiones en Manta y 0 en CB1. Este dato aislado no demuestra un fallo.
-
-Moonraker quedó activo, conectado a Klipper, sin componentes fallidos ni avisos reportados por `/server/info`. KlipperScreen y Crowsnest se reiniciaron y se verificó que quedaron activos; la pantalla se comprobó visualmente.
-
-### Firmware de las MCU
-
-No se flashearon las MCU durante esta actualización. Ambas conservan firmware v0.13 y comunican correctamente con el host Klipper v0.14. Se mantiene esta decisión hasta validar movimiento, homing, BLTouch y una impresión supervisada, o hasta que exista una necesidad funcional concreta.
-
-No actualizar el firmware STM32 por simple diferencia de versión. Mantener separados el perfil/binario Linux del CB1 y el perfil/binario STM32G0B1 de la Manta.
-
-### Sistema operativo y kernel
-
-No se ejecutó una actualización general APT ni se cambió el kernel, DTB o U-Boot de la CB1. La auditoría encontró un conjunto amplio de paquetes actualizables, incluyendo componentes críticos del sistema; la simulación no se consideró autorización suficiente para aplicar una actualización masiva. El kernel observado continúa siendo `7.0.2-vendor-sunxi64`.
-
-El actualizador `scripts/update_system.sh` es un borrador conservador para paquetes Debian y no debe considerarse validado para esta instalación. Ejecutar inicialmente solo `--check`; revisar su simulación y las exclusiones antes de usar `--update`. Las actualizaciones del kernel/DTB/U-Boot y de `armbian-firmware` requieren un procedimiento independiente y recuperación probada.
-
-## Orden recomendado para futuras actualizaciones
-
-1. Diagnóstico de solo lectura y comprobación de impresión inactiva.
-2. Backup verificado.
-3. Actualizar un único componente de aplicación cada vez.
-4. Reiniciar solo el servicio afectado.
-5. Comprobar estado del servicio, conexión Klipper–MCU y logs.
-6. Validar sensores/sonda y después realizar pruebas funcionales controladas.
-7. Registrar versiones reales y cualquier incidencia.
-
-## Servicios: comprobaciones útiles
-
-```bash
-systemctl is-active klipper klipper-mcu moonraker crowsnest nginx
-systemctl --failed --no-pager
-journalctl -u klipper -n 100 --no-pager
-journalctl -u moonraker -n 100 --no-pager
-journalctl -u crowsnest -n 100 --no-pager
-```
-
-No reiniciar ni detener servicios mientras se ejecuta una impresión.
-
-## Futuro actualizador
-
-El actualizador automático solo se considerará listo cuando incluya detección de plataforma, estado Git limpio o tratamiento explícito de cambios, backup verificado, simulación revisable, autorización explícita, comprobaciones post-actualización y recuperación documentada. No debe flashear MCU ni actualizar kernel automáticamente.
+No reiniciar ni detener servicios durante una impresión. No flashear firmware por simple diferencia de versión. Mantener separados los perfiles de compilación de la MCU STM32 y de la MCU Linux CB1.
 
 ---
 
-## Navegación del proyecto
-
-[⌂ Inicio](../../README.md) · [← Migración](../migration/README.md) · [Siguiente → 07 · Recuperación](../recovery/README.md)
-
-[Índice de documentación](../README.md) · [Índice técnico](../README.md)
+[⌂ Inicio](../../README.md) · [← Migración](../migration/README.md) · [Siguiente → Recuperación](../recovery/README.md)
+[
