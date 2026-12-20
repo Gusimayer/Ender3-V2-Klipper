@@ -1,33 +1,26 @@
-# Documentación — Ender 3 V2 / Manta E3EZ / CB1
+# Índice de documentación — navegación por apartados
 
-Este índice organiza los procedimientos de instalación, migración, configuración, mantenimiento y recuperación.
+[⌂ Inicio del proyecto](../README.md)
 
-## Hardware
+Selecciona un apartado para abrirlo. Al final de cada página encontrarás **Inicio**, **Anterior** y **Siguiente**.
 
-- [Configuración de hardware](hardware/README.md)
+| Orden | Apartado | Contenido |
+|---|---|---|
+| 01 | [Hardware](hardware/README.md) | Placa, CB1, MCU, pines y cableado |
+| 02 | [Instalación](installation/README.md) | Imagen BTT, microSD, primer arranque y red |
+| 03 | [Configuración](configuration/README.md) | Klipper, Moonraker, Mainsail y macros |
+| 04 | [Periféricos](peripherals/README.md) | BLTouch, ADXL345 y cámara |
+| 05 | [Migración](migration/README.md) | Bookworm → Trixie y restauración selectiva |
+| 06 | [Mantenimiento](maintenance/README.md) | Diagnóstico, backup y actualización |
+| 07 | [Recuperación](recovery/README.md) | Backups y procedimientos de recuperación |
+| 08 | [Scripts](../scripts/README.md) | Herramientas del repositorio |
 
-## Instalación
+## Rutas sugeridas
 
-- [Instalación del sistema BTT CB1](installation/README.md)
+**Instalación nueva:** [Hardware](hardware/README.md) → [Instalación](installation/README.md) → [Configuración](configuration/README.md) → [Periféricos](peripherals/README.md).
 
-## Migración
+**Mantenimiento:** [Mantenimiento](maintenance/README.md) → [Scripts](../scripts/README.md) → [Recuperación](recovery/README.md).
 
-- [Migración de Bookworm a Debian 13 Trixie](migration/README.md)
+**Actualizador automático de MCU:** está disponible en la rama `maintenance/update-system-v2`, no en `main`. Consulta la [guía del actualizador](https://github.com/Gusimayer/Ender3-V2-Klipper/blob/maintenance/update-system-v2/docs/maintenance/GUIA-USO-SCRIPTS.md) antes de usarlo.
 
-## Configuración
-
-- [Klipper, Moonraker y Mainsail](configuration/README.md)
-
-## Periféricos
-
-- [BLTouch, ADXL345 y cámara](peripherals/README.md)
-
-## Mantenimiento
-
-- [Actualizaciones y mantenimiento](maintenance/README.md)
-
-## Recuperación
-
-- [Backups y recuperación](recovery/README.md)
-
-Los procedimientos se irán completando a partir de pruebas realizadas en esta máquina. Un apartado marcado como pendiente no debe interpretarse como una operación validada.
+[⌂ Volver al menú principal](../README.md)
