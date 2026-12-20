@@ -18,6 +18,10 @@ for script in \
 done
 
 bash "$ROOT/scripts/update_system.sh" --help >/dev/null
+menu_output="$(printf '5\\n' | bash "$ROOT/scripts/update_system.sh")"
+grep -q 'ACTUALIZAR TODO' <<< "$menu_output"
+grep -q 'Manta STM32' <<< "$menu_output"
+bash "$ROOT/scripts/update_system.sh" --menu <<< '5' >/dev/null
 bash "$ROOT/scripts/firmware_manager.sh" --help >/dev/null
 status="$(bash "$ROOT/scripts/firmware_manager.sh" --status)"
 grep -q '^\[manta\]' <<< "$status"
