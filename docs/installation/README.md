@@ -100,6 +100,6 @@ Confirmar especialmente que el dispositivo USB de la Manta aparece bajo `/dev/se
 
 ## Navegación del proyecto
 
-[⌂ Inicio](../../README.md) · [← Hardware](../hardware/README.md) · [Siguiente → Configuración](../configuration/README.md)
+[⌂ Inicio](../../README.md) · [← Hardware](../hardware/README.md) · [Siguiente → 03 · Configuración](../configuration/README.md)
 
-[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
+[Índice de documentación](../README.md) · [Índice técnico](../README.md)
