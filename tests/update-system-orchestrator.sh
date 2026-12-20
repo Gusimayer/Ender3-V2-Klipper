@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end phase tests for update_system.sh using isolated command/script mocks.
-# Runs only in non-root CI; never invokes real APT, systemd, Moonraker or hardware.
+# Runs only in non-root CI; never invokes package management, real systemd, Moonraker or hardware.
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"
@@ -61,28 +61,8 @@ exec /usr/bin/python3 "$@"
 MOCK
 cat > "$SCENARIO/mock-bin/apt-get" <<'MOCK'
 #!/usr/bin/env bash
-printf 'APT %s\n' "$*" >> "$TEST_LOG"
-case "$*" in
-  update)
-    if [[ "${MOCK_APT_SYSTEM_DOWN:-0}" == 1 && -n "${MOCK_SYSTEMCTL_INACTIVE_FILE:-}" ]]; then
-      : > "$MOCK_SYSTEMCTL_INACTIVE_FILE"
-    fi
-    [[ "${MOCK_APT_UPDATE_FAIL:-0}" != 1 ]] || exit 31
-    exit 0
-    ;;
-  '-s upgrade')
-    printf 'Inst curl [1.0] (2.0 repo)\n'
-    printf 'Inst armbian-firmware [1.0] (2.0 repo)\n'
-    ;;
-  '-s --only-upgrade install '*)
-    printf 'Inst curl [1.0] (2.0 repo)\n'
-    ;;
-  '--only-upgrade install '*)
-    [[ "${MOCK_APT_INSTALL_FAIL:-0}" != 1 ]] || exit 32
-    exit 0
-    ;;
-  *) echo "unexpected apt-get args: $*" >&2; exit 2 ;;
-esac
+printf 'UNEXPECTED_APT %s\\n' "$*" >> "$TEST_LOG"
+exit 99
 MOCK
 cat > "$SCENARIO/mock-bin/sudo" <<'MOCK'
 #!/usr/bin/env bash
@@ -196,7 +176,7 @@ env CI=true UPDATE_SYSTEM_TEST_MODE=1 \
 [[ "$rc" -ne 0 ]]
 grep -q 'No se pudo identificar BIGTREETECH CB1' "$ARMBIAN_FIXTURE/rejected.log"
 
-# A scheduler failure must stop the update before backup, APT or firmware work.
+# A scheduler failure must stop the update before backup or firmware work.
 FAIL_RT="$TMP/realtime-preflight-failure"
 mkdir -p "$FAIL_RT/home" "$FAIL_RT/firmware-root/profiles/manta-stm32g0b1" "$FAIL_RT/firmware-root/profiles/cb1-linux"
 export HOME="$FAIL_RT/home" FIRMWARE_ROOT="$FAIL_RT/firmware-root" TEST_LOG="$FAIL_RT/actions.log"
@@ -205,21 +185,21 @@ rc=0
 bash "$ROOT/scripts/update_system.sh" --update </dev/null >"$FAIL_RT/output.log" 2>&1 || rc=$?
 [[ "$rc" -ne 0 ]]
 ! grep -q '^BACKUP$' "$TEST_LOG"
-! grep -q '^APT update$' "$TEST_LOG"
+! grep -q '^UNEXPECTED_APT ' "$TEST_LOG"
 ! grep -q '^FIRMWARE_MANAGER ' "$TEST_LOG"
 [[ ! -e "$FIRMWARE_ROOT/update-state/phase" ]]
-grep -q 'Se cancela antes del backup, APT o firmware' "$FAIL_RT/output.log"
+grep -q 'Se cancela antes del backup o firmware' "$FAIL_RT/output.log"
 
-# First invocation: backup, selective APT, Manta build and staging pause.
+# First invocation: backup, Manta build and staging pause.
 export HOME="$SCENARIO/home" FIRMWARE_ROOT="$SCENARIO/firmware-root" TEST_LOG="$SCENARIO/actions.log"
 export MOCK_RT_SCHEDULER_FAIL=0
-printf 'ACTUALIZAR APT\n' | bash "$ROOT/scripts/update_system.sh" --update
+bash "$ROOT/scripts/update_system.sh" --update
 [[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_DFU_PENDING ]]
 grep -q '^BACKUP$' "$TEST_LOG"
 grep -q '^MANTA_DFU --check ' "$TEST_LOG"
 ! grep -q '^MANTA_DFU --flash ' "$TEST_LOG"
 ! grep -q '^INSTALL_CB1 ' "$TEST_LOG"
-! grep -q 'APT --only-upgrade install armbian-firmware' "$TEST_LOG"
+! grep -q '^UNEXPECTED_APT ' "$TEST_LOG"
 
 # Second invocation: DFU flash completes and pauses before touching the CB1.
 printf 'FLASH MANTA DFU\n' | bash "$ROOT/scripts/update_system.sh" --update
@@ -244,7 +224,7 @@ if [[ "$before" != "$after" ]]; then
 fi
 
 # The full updater can continue all remaining stages in one supervised session.
-printf 'INICIAR NUEVO CICLO\nACTUALIZAR APT\nFLASH MANTA DFU\nMANTA VERIFICADA\n' >"$SCENARIO/update-all.input"
+printf 'INICIAR NUEVO CICLO\nFLASH MANTA DFU\nMANTA VERIFICADA\n' >"$SCENARIO/update-all.input"
 if ! bash "$ROOT/scripts/update_system.sh" --update-all \
   <"$SCENARIO/update-all.input" >"$SCENARIO/update-all.log" 2>&1; then
   cat "$SCENARIO/update-all.log" >&2
@@ -260,7 +240,7 @@ if [[ "$actual_phase" != COMPLETE ]]; then
   exit 1
 fi
 if ! grep -q 'El ciclo anterior figura como COMPLETE' "$SCENARIO/update-all.log" ||
-   ! grep -q 'ACTUALIZACIÓN COMPLETA' "$SCENARIO/update-all.log"; then
+   ! grep -q 'ACTUALIZACIÓN DE FIRMWARE COMPLETA' "$SCENARIO/update-all.log"; then
   echo "Full-cycle output is missing expected prompts or completion banner." >&2
   cat "$SCENARIO/update-all.log" >&2
   exit 1
@@ -298,20 +278,21 @@ printf 'MANTA DFU RECUPERADO\n' | bash "$ROOT/scripts/update_system.sh" --recove
 ! grep -q '^MANTA_DFU --flash ' "$TEST_LOG"
 printf 'COMPLETE\n' > "$FIRMWARE_ROOT/update-state/phase"
 
-# A health failure caused by the APT phase must stop before building or staging firmware.
-FAIL_HEALTH="$TMP/health-after-apt"
+# A service-health failure must stop before backup or firmware work.
+FAIL_HEALTH="$TMP/health-preflight"
 mkdir -p "$FAIL_HEALTH/home" "$FAIL_HEALTH/firmware-root/profiles/manta-stm32g0b1" "$FAIL_HEALTH/firmware-root/profiles/cb1-linux"
 export HOME="$FAIL_HEALTH/home" FIRMWARE_ROOT="$FAIL_HEALTH/firmware-root" TEST_LOG="$FAIL_HEALTH/actions.log"
-export MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=0 MOCK_APT_INSTALL_FAIL=0 MOCK_APT_SYSTEM_DOWN=1 MOCK_RT_SCHEDULER_FAIL=0
+export MOCK_BACKUP_FAIL=0 MOCK_RT_SCHEDULER_FAIL=0
 export MOCK_SYSTEMCTL_INACTIVE_FILE="$FAIL_HEALTH/systemctl.inactive"
+: > "$MOCK_SYSTEMCTL_INACTIVE_FILE"
 rc=0
-printf 'ACTUALIZAR APT\n' | bash "$ROOT/scripts/update_system.sh" --update >"$FAIL_HEALTH/output.log" 2>&1 || rc=$?
+bash "$ROOT/scripts/update_system.sh" --update >"$FAIL_HEALTH/output.log" 2>&1 || rc=$?
 [[ "$rc" -ne 0 ]]
-[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_COMPLETED ]]
+[[ ! -e "$FIRMWARE_ROOT/update-state/phase" ]]
+! grep -q '^BACKUP$' "$TEST_LOG"
 ! grep -q '^FIRMWARE_MANAGER ' "$TEST_LOG"
 ! grep -q '^MANTA_DFU --flash ' "$TEST_LOG"
 unset MOCK_SYSTEMCTL_INACTIVE_FILE
-export MOCK_APT_SYSTEM_DOWN=0
 
 # Backup failure must stop before APT and must not advance persistent state.
 FAIL_SCENARIO="$TMP/backup-failure"
@@ -328,16 +309,6 @@ bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=
 grep -q '^BACKUP$' "$TEST_LOG"
 ! grep -q '^APT update$' "$TEST_LOG"
 
-
-# APT failure must leave START (no phase file) and must not build Manta.
-FAIL_APT="$TMP/apt-failure"
-mkdir -p "$FAIL_APT/home" "$FAIL_APT/firmware-root/profiles/manta-stm32g0b1" "$FAIL_APT/firmware-root/profiles/cb1-linux"
-export HOME="$FAIL_APT/home" FIRMWARE_ROOT="$FAIL_APT/firmware-root" TEST_LOG="$FAIL_APT/actions.log"
-export MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=1
-rc=0
-bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
-[[ "$rc" -ne 0 && ! -e "$FIRMWARE_ROOT/update-state/phase" ]]
-! grep -q '^FIRMWARE_MANAGER ' "$TEST_LOG"
 
 # Manta build and DFU-preflight failures must retain APT_COMPLETED for safe retry.
 for failure in manager preflight; do
@@ -418,25 +389,7 @@ env PATH="$NO_BUILD_BIN" CI=true UPDATE_SYSTEM_TEST_MODE=1 \
   UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
   HOME="$HOME" FIRMWARE_ROOT="$FIRMWARE_ROOT" \
   /bin/bash "$ROOT/scripts/update_system.sh" --update >/dev/null
-# An interrupted/failed APT package transaction must fail closed on retry.
-FAIL_APT_INSTALL="$TMP/apt-install-failure"
-mkdir -p "$FAIL_APT_INSTALL/home" "$FAIL_APT_INSTALL/firmware-root/profiles/manta-stm32g0b1" "$FAIL_APT_INSTALL/firmware-root/profiles/cb1-linux"
-export HOME="$FAIL_APT_INSTALL/home" FIRMWARE_ROOT="$FAIL_APT_INSTALL/firmware-root" TEST_LOG="$FAIL_APT_INSTALL/actions.log"
-export MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=0 MOCK_APT_INSTALL_FAIL=1
-rc=0
-printf 'ACTUALIZAR APT\n' | bash "$ROOT/scripts/update_system.sh" --update >"$FAIL_APT_INSTALL/output.log" 2>&1 || rc=$?
-if [[ ! -f "$FIRMWARE_ROOT/update-state/phase" || "$(cat "$FIRMWARE_ROOT/update-state/phase")" != APT_INSTALLING ]]; then
-  cat "$FAIL_APT_INSTALL/output.log" >&2
-  echo "Expected APT_INSTALLING after injected APT install failure (exit=$rc)." >&2
-  exit 1
-fi
-[[ "$rc" -ne 0 ]]
-install_calls_before="$(grep -c '^APT --only-upgrade install ' "$TEST_LOG")"
-export MOCK_APT_INSTALL_FAIL=0
-rc=0
-bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
-install_calls_after="$(grep -c '^APT --only-upgrade install ' "$TEST_LOG")"
-[[ "$rc" -ne 0 && "$install_calls_before" == "$install_calls_after" ]]
-[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_INSTALLING ]]
+# The updater never invokes the APT sentinel.
+! grep -q '^UNEXPECTED_APT ' "$TEST_LOG"
 
 echo "PASS: update_system success, resume, idempotency and injected failure tests completed."
