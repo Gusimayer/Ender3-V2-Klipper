@@ -1,5 +1,11 @@
 # Migración Bookworm → Debian 13 Trixie
 
+**Guía paso a paso · 05 / 08 — Migración**
+
+[01 Hardware](../hardware/README.md)  ·  [02 Instalación](../installation/README.md)  ·  [03 Configuración](../configuration/README.md)  ·  [04 Periféricos](../peripherals/README.md)  ·  **05 Migración**  ·  [06 Mantenimiento](../maintenance/README.md)  ·  [07 Recuperación](../recovery/README.md)  ·  [08 Scripts](../../scripts/README.md)
+
+---
+
 ## Estrategia
 
 La migración se realizó instalando la imagen oficial BTT Debian 13 Klipper en una microSD distinta. La microSD anterior con Debian 12 Bookworm se conserva intacta como medio de recuperación.
