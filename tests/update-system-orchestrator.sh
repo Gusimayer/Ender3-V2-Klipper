@@ -258,10 +258,20 @@ if [[ "$actual_phase" != COMPLETE ]]; then
   cat "$TEST_LOG" >&2
   exit 1
 fi
-grep -q 'INICIAR NUEVO CICLO' "$SCENARIO/update-all.log"
-grep -q 'ACTUALIZACIÓN COMPLETA' "$SCENARIO/update-all.log"
-[[ "$(grep -c '^MANTA_DFU --flash ' "$TEST_LOG")" -eq 2 ]]
-[[ "$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")" -eq 2 ]]
+if ! grep -q 'INICIAR NUEVO CICLO' "$SCENARIO/update-all.log" ||
+   ! grep -q 'ACTUALIZACIÓN COMPLETA' "$SCENARIO/update-all.log"; then
+  echo "Full-cycle output is missing expected prompts or completion banner." >&2
+  cat "$SCENARIO/update-all.log" >&2
+  exit 1
+fi
+manta_flash_count="$(grep -c '^MANTA_DFU --flash ' "$TEST_LOG")" || manta_flash_count=0
+cb1_install_count="$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")" || cb1_install_count=0
+if [[ "$manta_flash_count" -ne 2 || "$cb1_install_count" -ne 2 ]]; then
+  echo "Full-cycle action counts unexpected: Manta DFU=$manta_flash_count, CB1 install=$cb1_install_count" >&2
+  cat "$SCENARIO/update-all.log" >&2
+  cat "$TEST_LOG" >&2
+  exit 1
+fi
 
 # Declining another cycle leaves COMPLETE intact and performs no actions.
 lines_before="$(wc -l < "$TEST_LOG")"
