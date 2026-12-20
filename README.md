@@ -36,7 +36,7 @@ No ejecutes un actualizador de firmware desde `main`: primero revisa la rama, la
 
 ## Control de navegación
 
-Cada apartado incluye, al final:
+Al comienzo de cada apartado encontrarás una barra de progreso **01 / 08** con enlaces directos a las ocho secciones; la sección actual aparece resaltada. Al final de cada página encontrarás:
 - **⌂ Inicio:** regresar a este menú principal.
 - **← Anterior:** volver al apartado previo de la ruta.
 - **Siguiente →:** avanzar al próximo apartado recomendado.
