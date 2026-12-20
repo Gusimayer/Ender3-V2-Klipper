@@ -8,6 +8,6 @@ Antes de cualquier modificación importante, crear una nueva copia de la configu
 
 ## Navegación del proyecto
 
-[⌂ Inicio](../../README.md) · [← Mantenimiento](../maintenance/README.md) · [Siguiente → Scripts](../../scripts/README.md)
+[⌂ Inicio](../../README.md) · [← Mantenimiento](../maintenance/README.md) · [Siguiente → 08 · Scripts](../../scripts/README.md)
 
-[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
+[Índice de documentación](../README.md) · [Índice técnico](../README.md)
