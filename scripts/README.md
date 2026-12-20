@@ -1,88 +1,56 @@
-# Scripts
+# Scripts — menú de herramientas
 
-Herramientas de diagnóstico, copia de seguridad y mantenimiento de la Ender 3 V2 con Manta E3EZ y CB1.
+[⌂ Inicio del proyecto](../README.md) · [← Recuperación](../docs/recovery/README.md) · [Siguiente → Historial](../CHANGELOG.md)
+
+Este apartado reúne las herramientas disponibles para administrar la Ender 3 V2 con Manta E3EZ + CB1.
+
+## Menú de scripts
+
+| Herramienta | Función | Tipo |
+|---|---|---|
+| [diagnose.sh](diagnose.sh) | Informe de sistema, servicios, repositorios, MCU y estado APT en caché | Solo lectura |
+| [backup.sh](backup.sh) | Copia de seguridad de datos y árboles de trabajo seleccionados | Modifica: crea backup |
+| [update_system.sh](update_system.sh) | Herramienta histórica de mantenimiento de paquetes; revisar su estado en la rama actual antes de usar | Requiere revisión |
+| [Actualizador automático de MCU](https://github.com/Gusimayer/Ender3-V2-Klipper/tree/maintenance/update-system-v2/scripts) | Firmware Manta STM32G0B1 por USB DFU y MCU Linux CB1 | Rama específica |
+
+## Actualizador automático de MCU
+
+La implementación actualizada está en la rama `maintenance/update-system-v2`. No está incorporada en `main`.
+
+[**Abrir la guía para principiantes del actualizador**](https://github.com/Gusimayer/Ender3-V2-Klipper/blob/maintenance/update-system-v2/docs/maintenance/GUIA-USO-SCRIPTS.md)
+
+La herramienta de esa rama incluye menú interactivo, comprobación previa, backup, confirmaciones, control de estado y comprobación de Klipper READY. Solo actualiza el firmware de las dos MCU: no realiza APT ni reinicia automáticamente el CB1. Requiere supervisión presencial y es exclusiva del hardware documentado.
 
 ## diagnose.sh
 
-Primer script del proyecto. Genera un informe de solo lectura con:
-- Sistema operativo, kernel, arquitectura, almacenamiento y memoria.
-- Revisiones Git y estado de los repositorios de Klipper y componentes.
-- Estado de servicios systemd.
-- Dispositivos serie de las MCU y socket de Klipper.
-- Paquetes actualizables según la caché APT local.
-- Simulación `apt-get -s upgrade`, sin instalar ni retirar paquetes.
+El diagnóstico recoge sistema operativo, kernel, arquitectura, almacenamiento, memoria, repositorios Git, servicios y dispositivos serie. No instala paquetes ni reinicia servicios.
 
-No necesita `sudo`, no ejecuta `apt update`, no reinicia servicios, no modifica archivos ni flashea firmware.
-
-### Ejecución
-
-Desde el CB1, una vez descargado el script:
+Ejecución desde la carpeta del repositorio:
 
 ```bash
-chmod +x diagnose.sh
-./diagnose.sh
+bash scripts/diagnose.sh
 ```
 
-Ayuda:
+Antes de compartir el informe, retira credenciales, IP privadas y cualquier dato sensible.
+
+## backup.sh
+
+Consulta primero las opciones disponibles:
 
 ```bash
-./diagnose.sh --help
+bash scripts/backup.sh --help
 ```
 
-El informe se imprime en pantalla. Antes de compartirlo públicamente, revisa y elimina cualquier dato privado que pudiera aparecer.
+No confundas el backup de rutas seleccionadas con una imagen completa de la microSD.
 
-## Próximos scripts
+## Reglas de seguridad
 
-Los scripts de backup y actualización se diseñarán después de revisar el diagnóstico real. No se debe ejecutar ningún actualizador que todavía no haya sido probado específicamente en esta instalación.
-
-
-## update_system.sh
-
-Actualizador conservador de paquetes Debian para la imagen BIGTREETECH CB1 con Debian 13 Trixie.
-
-### Modo de comprobación
-
-```bash
-./update_system.sh --check
-```
-
-Utiliza la caché APT local para simular las actualizaciones. No refresca índices,
-no instala ni elimina paquetes y no requiere `sudo`.
-
-### Modo de actualización
-
-Descarga ambos scripts en el mismo directorio y ejecútalo desde allí:
-
-```bash
-./update_system.sh --update
-```
-
-El procedimiento crea primero una copia con `backup.sh`, actualiza los índices
-APT, vuelve a simular las actualizaciones y exige escribir `ACTUALIZAR` antes
-de instalar.
-
-### Exclusiones y límites de seguridad
-
-- Excluye expresamente `linux-image-vendor-sunxi64`,
-  `linux-dtb-vendor-sunxi64` y
-  `linux-u-boot-bigtreetech-cb1-vendor`.
-- Excluye `armbian-firmware` para revisión independiente.
-- Respeta los paquetes retenidos mediante `apt-mark hold`.
-- Solo solicita actualizar paquetes ya instalados (`--only-upgrade`).
-- Cancela si la simulación propone eliminar paquetes o actualizar paquetes
-  que no estaban en la lista autorizada.
-- No ejecuta `full-upgrade` ni `dist-upgrade`.
-- No actualiza Klipper, Moonraker ni componentes Git.
-- No flashea la Manta, no cambia el firmware del CB1 y no reinicia.
-
-Este es el primer borrador operativo. Debe ejecutarse inicialmente solo con
-`--check`; el modo `--update` no se utilizará hasta revisar el resultado
-del diagnóstico en el CB1 y validar el comportamiento de APT en esta imagen.
+- No ejecutar herramientas de mantenimiento mientras haya una impresión activa o pausada.
+- No anteponer `sudo` al actualizador completo.
+- No flashear una MCU por simple diferencia de versión.
+- No intercambiar el firmware de STM32G0B1 con el ejecutable MCU Linux del CB1.
+- Ante un error durante una fase de firmware, detenerse y conservar los logs.
 
 ---
 
-## Navegación del proyecto
-
-[⌂ Inicio](../README.md) · [← Recuperación](../docs/recovery/README.md) · [Siguiente → Fin · Historial](../CHANGELOG.md)
-
-[Índice de documentación](../README.md)
+[⌂ Inicio](../README.md) · [← Recuperación](../docs/recovery/README.md) · [Siguiente → Historial](../CHANGELOG.md)
