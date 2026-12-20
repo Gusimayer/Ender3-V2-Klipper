@@ -18,7 +18,7 @@ Primero usa la opción 2 (comprobación previa). Si todo está correcto, selecci
 | Componente | Dónde se mantiene |
 |---|---|
 | Klipper Host, Moonraker, Mainsail, Crowsnest, KlipperScreen | Mainsail → Update Manager |
-| Paquetes del sistema operativo | Mainsail → Update Manager → System Packages, si `enable_system_updates` está habilitado en Moonraker |
+| Paquetes del sistema operativo | Mainsail → Update Manager → System, si `enable_system_updates` está habilitado en Moonraker |
 | Firmware STM32G0B1 de Manta E3EZ | Actualizador de este repositorio |
 | MCU Linux del CB1 | Actualizador de este repositorio |
 
