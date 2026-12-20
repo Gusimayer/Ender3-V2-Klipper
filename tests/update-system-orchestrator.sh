@@ -321,7 +321,7 @@ for failure in manager preflight; do
   if [[ "$failure" == manager ]]; then export MOCK_MANAGER_FAIL=manta; else export MOCK_DFU_PREFLIGHT_FAIL=1; fi
   rc=0
   bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
-  [[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_COMPLETED ]]
+  [[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == FIRMWARE_PREPARED ]]
 done
 unset MOCK_DFU_PREFLIGHT_FAIL
 
