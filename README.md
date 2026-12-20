@@ -1,78 +1,46 @@
-# Ender 3 V2 — Klipper en BIGTREETECH Manta E3EZ + CB1
+# Ender 3 V2 — Centro de documentación
 
-Documentación técnica, procedimientos reproducibles y herramientas de mantenimiento para una Ender 3 V2 equipada con BIGTREETECH Manta E3EZ y CB1.
+Bienvenido a la documentación de la Ender 3 V2 con BIGTREETECH Manta E3EZ + CB1.
 
-> **Estado del proyecto (19-12-2026):** migración a Debian 13 Trixie completada. Klipper host actualizado a v0.14.0-17 y conectado a ambas MCU, que conservan sus firmware anteriores. Moonraker, KlipperScreen y Crowsnest actualizados y verificados. Temperaturas, BLTouch y homing G28 comprobados correctamente. Despliegue de Mainsail 2.19.0 pendiente de confirmar. La impresión supervisada sigue pendiente.
+Esta página funciona como menú principal. Entra en cada apartado, vuelve aquí con el enlace **⌂ Inicio**, o continúa al siguiente apartado mediante **Siguiente →**.
 
-## Hardware documentado
+> **Estado del proyecto:** los documentos distinguen entre pasos comprobados en esta máquina y operaciones todavía pendientes. No des por validada una función solo porque exista su configuración.
 
-- Impresora: Creality Ender 3 V2.
-- Controladora: BIGTREETECH Manta E3EZ.
-- SBC: BIGTREETECH CB1.
-- MCU principal: STM32G0B1.
-- Sonda: Creality BLTouch.
-- Acelerómetro: ADXL345 configurado en Klipper; conexión física pendiente de confirmar.
-- Cámara: dispositivo V4L2 en `/dev/video0`, gestionado por Crowsnest y ustreamer.
+## Menú principal
 
-## Sistema operativo actual
+| Apartado | Qué encontrarás |
+|---|---|
+| [01 · Hardware](docs/hardware/README.md) | Placa Manta, CB1, MCU, pines, sensores, ventiladores y cámara |
+| [02 · Instalación](docs/installation/README.md) | Imagen BTT, microSD, primer arranque, red y acceso SSH |
+| [03 · Configuración](docs/configuration/README.md) | Klipper, Moonraker, Mainsail, MCU, macros y servicios |
+| [04 · Periféricos](docs/peripherals/README.md) | BLTouch, ADXL345 y cámara |
+| [05 · Migración](docs/migration/README.md) | Migración Bookworm → Debian 13 Trixie y restauración selectiva |
+| [06 · Mantenimiento](docs/maintenance/README.md) | Diagnóstico, copias de seguridad y mantenimiento de firmware |
+| [07 · Recuperación](docs/recovery/README.md) | Backups, restauración y precauciones de recuperación |
+| [08 · Scripts](scripts/README.md) | Herramientas de diagnóstico, backup y actualización |
 
-- Imagen: BIGTREETECH CB1 Debian 13 Klipper, release V3.1.0.
-- Debian: 13.4 (Trixie).
-- Kernel: `7.0.2-vendor-sunxi64`.
-- Arquitectura: ARM64 (`aarch64`).
-- Almacenamiento: microSD de 16 GB nominales.
-- Red: Wi-Fi; acceso de administración por SSH y Mainsail.
+## Rutas guiadas
 
-No se publican credenciales, direcciones privadas, claves SSH ni copias completas de la configuración personal.
+### Configurar la máquina desde cero
+[Hardware →](docs/hardware/README.md) · [Instalación →](docs/installation/README.md) · [Configuración →](docs/configuration/README.md) · [Periféricos →](docs/peripherals/README.md)
 
-## Estado de componentes
+### Mantener una instalación existente
+[Diagnóstico y mantenimiento →](docs/maintenance/README.md) · [Scripts →](scripts/README.md) · [Recuperación →](docs/recovery/README.md)
 
-| Componente | Revisión observada | Validación |
-|---|---|---|
-| Klipper host | `v0.14.0-17-g9ef7a5b0` | API de Moonraker `ready` |
-| MCU Manta STM32G0B1 | `v0.13.0-628-g373f200ca` | Comunicación activa; no flasheada |
-| MCU Linux CB1 | `v0.13.0-636-g293e1e9d` | Comunicación activa; no flasheada |
-| Moonraker | `v0.11.0-11-g73e8d797` | Servicio activo, Klippy conectado |
-| KlipperScreen | `v0.4.8-60-gc198419f` | Servicio activo; pantalla comprobada |
-| Crowsnest | `v5.0.12-3-g13d772b1` | Servicio activo |
-| Mainsail | 2.19.0 | ZIP verificado; despliegue aún por confirmar |
+### Actualizar el firmware de las MCU
+El actualizador automático está disponible en la rama `maintenance/update-system-v2`. Es específico para Ender 3 V2 + Manta E3EZ STM32G0B1 + CB1 y requiere supervisión presencial.
 
-## Validación funcional
+[Ir a la guía del actualizador automático](https://github.com/Gusimayer/Ender3-V2-Klipper/blob/maintenance/update-system-v2/docs/maintenance/GUIA-USO-SCRIPTS.md)
 
-- [x] Comprobar temperaturas en Mainsail.
-- [x] Comprobar estado y funcionamiento del BLTouch.
-- [x] Ejecutar homing general `G28`; completado correctamente.
-- [ ] Confirmar Mainsail 2.19.0 desplegado en la interfaz.
-- [ ] Completar pruebas de desplazamiento manual de X/Y/Z.
-- [ ] Confirmar conexión física y funcionamiento del ADXL345 antes de pruebas de resonancia.
-- [ ] Confirmar visualización de la cámara desde Mainsail.
-- [ ] Revisar macros heredadas que puedan referirse a comandos externos no definidos localmente.
-- [ ] Realizar una impresión supervisada.
-- [ ] Diseñar y validar el actualizador del sistema; no se ha aplicado actualización APT masiva.
+No ejecutes un actualizador de firmware desde `main`: primero revisa la rama, la guía y las condiciones de validación. El menú de `main` enlaza a esta documentación; la rama de mantenimiento contiene la implementación más reciente del actualizador.
 
-## Estructura documental
+## Control de navegación
 
-- `docs/README.md`: índice general.
-- `docs/hardware/`: hardware, MCU, cableado y periféricos.
-- `docs/installation/`: imagen BTT, microSD, primer arranque y red.
-- `docs/migration/`: backup, restauración y migración Bookworm → Trixie.
-- `docs/configuration/`: Klipper, Moonraker, Mainsail y configuración.
-- `docs/peripherals/`: BLTouch, ADXL345 y cámara.
-- `docs/maintenance/`: actualizaciones del SO, Klipper y servicios.
-- `docs/recovery/`: copias de seguridad y procedimientos de recuperación.
-- `scripts/`: herramientas de diagnóstico, backup y actualización.
-- `CHANGELOG.md`: historial de cambios documentales y técnicos.
+Cada apartado incluye, al final:
+- **⌂ Inicio:** regresar a este menú principal.
+- **← Anterior:** volver al apartado previo de la ruta.
+- **Siguiente →:** avanzar al próximo apartado recomendado.
 
-## Principios de mantenimiento seguro
-
-1. Crear y verificar una copia de seguridad antes de modificar el sistema o las configuraciones.
-2. No flashear la Manta si el firmware existente comunica correctamente y no existe una necesidad demostrada.
-3. No restaurar binarios o perfiles de compilación de la MCU Linux del CB1 como si fueran firmware de la Manta.
-4. No activar configuraciones de hardware que no esté instalado físicamente. El antiguo `eddy.cfg` permanece excluido.
-5. Inspeccionar los archivos existentes antes de sobrescribirlos.
-6. Registrar por separado lo comprobado, lo inferido y lo pendiente de probar.
-7. No publicar secretos, credenciales, tokens ni datos privados de la red.
-
-## Registro de cambios
-
-Consulta [CHANGELOG.md](CHANGELOG.md).
+## Historial y estado
+- [Changelog](CHANGELOG.md)
+- [Índice técnico de documentación](docs/README.md)
