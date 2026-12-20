@@ -244,8 +244,9 @@ if [[ "$before" != "$after" ]]; then
 fi
 
 # The full updater can continue all remaining stages in one supervised session.
-if ! printf 'INICIAR NUEVO CICLO\nACTUALIZAR APT\nFLASH MANTA DFU\nMANTA VERIFICADA\n' |
-  bash "$ROOT/scripts/update_system.sh" --update-all >"$SCENARIO/update-all.log" 2>&1; then
+printf 'INICIAR NUEVO CICLO\nACTUALIZAR APT\nFLASH MANTA DFU\nMANTA VERIFICADA\n' >"$SCENARIO/update-all.input"
+if ! bash "$ROOT/scripts/update_system.sh" --update-all \
+  <"$SCENARIO/update-all.input" >"$SCENARIO/update-all.log" 2>&1; then
   cat "$SCENARIO/update-all.log" >&2
   exit 1
 fi
@@ -275,7 +276,8 @@ fi
 
 # Declining another cycle leaves COMPLETE intact and performs no actions.
 lines_before="$(wc -l < "$TEST_LOG")"
-printf 'NO\n' | bash "$ROOT/scripts/update_system.sh" --update-all >"$SCENARIO/cancel-new-cycle.log"
+printf 'NO\n' >"$SCENARIO/cancel-new-cycle.input"
+bash "$ROOT/scripts/update_system.sh" --update-all <"$SCENARIO/cancel-new-cycle.input" >"$SCENARIO/cancel-new-cycle.log"
 [[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == COMPLETE ]]
 lines_after="$(wc -l < "$TEST_LOG")"
 [[ "$lines_before" == "$lines_after" ]]
