@@ -249,7 +249,15 @@ if ! printf 'INICIAR NUEVO CICLO\nACTUALIZAR APT\nFLASH MANTA DFU\nMANTA VERIFIC
   cat "$SCENARIO/update-all.log" >&2
   exit 1
 fi
-[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == COMPLETE ]]
+actual_phase="$(cat "$FIRMWARE_ROOT/update-state/phase" 2>/dev/null || echo MISSING)"
+if [[ "$actual_phase" != COMPLETE ]]; then
+  echo "Full-cycle test expected COMPLETE but found: $actual_phase" >&2
+  echo "--- update-all output ---" >&2
+  cat "$SCENARIO/update-all.log" >&2
+  echo "--- action log ---" >&2
+  cat "$TEST_LOG" >&2
+  exit 1
+fi
 grep -q 'INICIAR NUEVO CICLO' "$SCENARIO/update-all.log"
 grep -q 'ACTUALIZACIÓN COMPLETA' "$SCENARIO/update-all.log"
 [[ "$(grep -c '^MANTA_DFU --flash ' "$TEST_LOG")" -eq 2 ]]
