@@ -2,7 +2,7 @@
 
 [⌂ Inicio del proyecto](../README.md)
 
-Selecciona un apartado para abrirlo. Al final de cada página encontrarás **Inicio**, **Anterior** y **Siguiente**.
+Selecciona un apartado para abrirlo. Al comienzo de cada apartado principal encontrarás una barra de progreso **01 / 08** con acceso directo a todas las secciones y la sección actual resaltada. Al final encontrarás **Inicio**, **Anterior** y **Siguiente**.
 
 | Orden | Apartado | Contenido |
 |---|---|---|
