@@ -180,7 +180,7 @@ grep -q 'No se pudo identificar BIGTREETECH CB1' "$ARMBIAN_FIXTURE/rejected.log"
 FAIL_RT="$TMP/realtime-preflight-failure"
 mkdir -p "$FAIL_RT/home" "$FAIL_RT/firmware-root/profiles/manta-stm32g0b1" "$FAIL_RT/firmware-root/profiles/cb1-linux"
 export HOME="$FAIL_RT/home" FIRMWARE_ROOT="$FAIL_RT/firmware-root" TEST_LOG="$FAIL_RT/actions.log"
-export MOCK_RT_SCHEDULER_FAIL=1 MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=0
+export MOCK_RT_SCHEDULER_FAIL=1 MOCK_BACKUP_FAIL=0
 rc=0
 bash "$ROOT/scripts/update_system.sh" --update </dev/null >"$FAIL_RT/output.log" 2>&1 || rc=$?
 [[ "$rc" -ne 0 ]]
@@ -294,7 +294,7 @@ bash "$ROOT/scripts/update_system.sh" --update >"$FAIL_HEALTH/output.log" 2>&1 |
 ! grep -q '^MANTA_DFU --flash ' "$TEST_LOG"
 unset MOCK_SYSTEMCTL_INACTIVE_FILE
 
-# Backup failure must stop before APT and must not advance persistent state.
+# Backup failure must stop before firmware preparation and preserve START.
 FAIL_SCENARIO="$TMP/backup-failure"
 mkdir -p "$FAIL_SCENARIO"
 export FIRMWARE_ROOT="$FAIL_SCENARIO/firmware-root"
@@ -307,17 +307,17 @@ bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=
 [[ "$rc" -ne 0 ]]
 [[ ! -e "$FIRMWARE_ROOT/update-state/phase" ]]
 grep -q '^BACKUP$' "$TEST_LOG"
-! grep -q '^APT update$' "$TEST_LOG"
+! grep -q '^UNEXPECTED_APT ' "$TEST_LOG"
 
 
-# Manta build and DFU-preflight failures must retain APT_COMPLETED for safe retry.
+# Manta build and DFU-preflight failures must retain FIRMWARE_PREPARED for safe retry.
 for failure in manager preflight; do
   FAIL_DIR="$TMP/manta-$failure"
   mkdir -p "$FAIL_DIR/home" "$FAIL_DIR/firmware-root/profiles/manta-stm32g0b1" "$FAIL_DIR/firmware-root/profiles/cb1-linux"
   export HOME="$FAIL_DIR/home" FIRMWARE_ROOT="$FAIL_DIR/firmware-root" TEST_LOG="$FAIL_DIR/actions.log"
   mkdir -p "$FIRMWARE_ROOT/update-state"
-  printf 'APT_COMPLETED\n' > "$FIRMWARE_ROOT/update-state/phase"
-  export MOCK_APT_UPDATE_FAIL=0 MOCK_MANAGER_FAIL= MOCK_DFU_PREFLIGHT_FAIL=0
+  printf 'FIRMWARE_PREPARED\n' > "$FIRMWARE_ROOT/update-state/phase"
+  export MOCK_MANAGER_FAIL= MOCK_DFU_PREFLIGHT_FAIL=0
   if [[ "$failure" == manager ]]; then export MOCK_MANAGER_FAIL=manta; else export MOCK_DFU_PREFLIGHT_FAIL=1; fi
   rc=0
   bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
@@ -357,11 +357,11 @@ bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=
 # --check and an already-COMPLETE --update must not require git/make.
 NO_BUILD_BIN="$TMP/no-build-bin"
 mkdir -p "$NO_BUILD_BIN"
-for cmd in bash dirname dpkg df systemctl curl apt-get find awk timeout python3 sha256sum cat; do
+for cmd in bash dirname dpkg df systemctl curl find awk timeout python3 sha256sum cat; do
   target="$(command -v "$cmd")"
   ln -s "$target" "$NO_BUILD_BIN/$cmd"
 done
-for cmd in dpkg df systemctl curl apt-get; do
+for cmd in dpkg df systemctl curl; do
   ln -sf "$SCENARIO/mock-bin/$cmd" "$NO_BUILD_BIN/$cmd"
 done
 export HOME="$SCENARIO/home" FIRMWARE_ROOT="$SCENARIO/firmware-root" TEST_LOG="$SCENARIO/actions.log"
