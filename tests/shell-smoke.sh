@@ -22,7 +22,7 @@ menu_output="$(printf '6\n' | bash "$ROOT/scripts/update_system.sh")"
 grep -q 'ACTUALIZAR FIRMWARE' <<< "$menu_output"
 grep -q 'Manta STM32' <<< "$menu_output"
 bash "$ROOT/scripts/update_system.sh" --menu <<< '6' >/dev/null
-help_output="$(printf '5\\n6\\n' | bash "$ROOT/scripts/update_system.sh")"
+help_output="$(printf '5\n6\n' | bash "$ROOT/scripts/update_system.sh")"
 grep -q 'AYUDA RÁPIDA' <<< "$help_output"
 grep -q 'docs/maintenance/GUIA-USO-SCRIPTS.md' <<< "$help_output"
 bash "$ROOT/scripts/firmware_manager.sh" --help >/dev/null
