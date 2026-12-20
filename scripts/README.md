@@ -50,7 +50,7 @@ Confirmaciones literales:
 - `INSTALAR CB1 MCU`, si cambia el ejecutable instalado.
 - `MANTA DFU RECUPERADO`, para reconciliación DFU.
 
-El orquestador no ejecuta APT ni gestiona paquetes del sistema. Tampoco actualiza Klipper Host, Moonraker, Mainsail, Crowsnest o KlipperScreen, ni reinicia el CB1. Es interactivo: no programar con cron ni temporizadores.
+El orquestador no ejecuta APT ni gestiona paquetes del sistema. Klipper Host, Moonraker, Mainsail, Crowsnest, KlipperScreen y System Packages (si está habilitado en Moonraker) se gestionan desde Mainsail → Update Manager. Revisa los paquetes antes de aplicar cambios y no actualices kernel, DTB, U-Boot o `armbian-firmware` sin un procedimiento validado para CB1. El script no reinicia el CB1. Es interactivo: no programar con cron ni temporizadores.
 
 La fase persistente está en `~/klipper-firmware/update-state/phase`. No editarla ni borrarla manualmente. Si APT quedó en `APT_INSTALLING` o DFU en `MANTA_DFU_FLASHING`, el script se detiene para revisión/recuperación explícita.
 
