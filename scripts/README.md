@@ -72,6 +72,7 @@ El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), 
 - No actualiza Klipper, Moonraker ni componentes Git.
 - Flashea la Manta por USB DFU mediante `make flash FLASH_DEVICE=/dev/serial/by-id/...`, después de validar el artefacto y recibir confirmación expresa.
 - Verifica la reenumeración de la MCU y el retorno de Klipper a `READY`; deja una pausa antes de actualizar la MCU CB1.
+- Si una interrupción deja `MANTA_DFU_FLASHING` pese a que el log acredita la descarga completa y Klipper está `READY`, `--recover-manta-dfu <log>` permite reconciliar la fase sin volver a flashear.
 - La fase CB1 instala el ejecutable Linux MCU mediante el instalador transaccional, con confirmación independiente.
 - El actualizador se ejecuta como usuario normal y eleva privilegios con `sudo` solo en las operaciones que lo necesitan, incluida la instalación de la MCU CB1.
 - Antes del backup, APT o firmware, comprueba como root que el kernel permite `SCHED_FIFO` a la prioridad que usa Klipper; si falla, cancela sin modificar el sistema.

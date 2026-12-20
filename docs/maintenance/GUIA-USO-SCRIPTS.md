@@ -138,6 +138,15 @@ El procedimiento conserva su fase en `~/klipper-firmware/update-state/phase`. No
 
 El actualizador conserva una pausa después de DFU. Revisa Mainsail y ejecuta de nuevo `bash scripts/update_system.sh --update` para continuar con la MCU CB1. No se toca el firmware CB1 en la misma ejecución que flashea la Manta.
 
+**Recuperación tras una interrupción posterior a la descarga:**
+Si la fase queda en `MANTA_DFU_FLASHING` pero el log contiene la dirección `0x08002000`, `Download done.` y `File downloaded successfully`, y Klipper vuelve a `READY`, no repitas el flasheo. Usa la recuperación explícita con la ruta del log de esa ejecución:
+
+```bash
+bash scripts/update_system.sh --recover-manta-dfu /home/biqu/klipper-firmware/update-logs/manta-dfu-FECHA-PID.log
+```
+
+El comando vuelve a comprobar la plataforma, los servicios, Klipper `READY`, estado inactivo, el artefacto y la comunicación DFU; solicita `MANTA DFU RECUPERADO` y solo cambia la fase a `MANTA_VERIFIED`. No detiene servicios ni escribe firmware. No uses esta recuperación si el log no demuestra que la descarga se completó o si la impresora no está `READY`.
+
 A continuación prepara/compila el perfil Linux del CB1 y llama al instalador transaccional mediante `sudo`; por eso el comando principal se sigue ejecutando como usuario normal y no debes anteponerle `sudo`. El instalador comprueba arquitectura, hash, servicios y estado de impresión y exige escribir exactamente `INSTALAR CB1 MCU`. Antes de detener servicios, prueba como root que el kernel permite establecer `SCHED_FIFO` y restaurar la política anterior. Si la prueba falla, cancela antes de tocar los servicios o el ejecutable. En este CB1 se resolvió la restricción del planificador con el parámetro de arranque `rt_group_sched=0`; el script no modifica parámetros de arranque ni intenta cambiar la configuración del kernel automáticamente. Conserva el binario anterior con nombre versionado, verifica su SHA256 y usa sustitución atómica. Después verifica que ambos servicios estén activos, que Moonraker informe `ready` y que la impresora siga inactiva. Si falla la operación, el manejador de recuperación intenta restaurar el binario y arrancar ambos servicios; comprueba además que estén activos y que Moonraker vuelva a informar `ready`. Si alguna comprobación falla, muestra un diagnóstico crítico y conserva el backup para intervención manual. Esta recuperación no protege frente a pérdida de alimentación, `SIGKILL` ni fallos físicos. Si se cancela o falla, la fase se conserva para inspección y reintento; no se reinicia automáticamente el CB1.
 
 **Si algo falla:** no borres `~/klipper-firmware/update-state/phase`, no edites su contenido a mano y no ejecutes comandos de compilación/flasheo alternativos para saltarte una fase. Guarda el error y solicita revisión. Si la fase figura como `COMPLETE`, una nueva ejecución no repite el ciclo.

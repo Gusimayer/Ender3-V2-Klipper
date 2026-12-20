@@ -16,6 +16,8 @@ PROFILE="$FIRMWARE_ROOT/profiles/manta-stm32g0b1"
 ARTIFACTS="$FIRMWARE_ROOT/artifacts/manta"
 SERIAL_BY_ID_DIR="${MANTA_SERIAL_BY_ID_DIR:-/dev/serial/by-id}"
 MOONRAKER="${MOONRAKER_URL:-http://127.0.0.1:7125}"
+# EXIT traps run after flash() returns; keep this flag in global scope.
+KLIPPER_STOPPED=0
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
@@ -172,7 +174,6 @@ wait_for_ready() {
 
 flash() {
     local flash_log flash_status service
-    local klipper_stopped=0
     mkdir -p "$FIRMWARE_ROOT/update-logs"
     chmod 700 "$FIRMWARE_ROOT/update-logs"
     flash_log="$FIRMWARE_ROOT/update-logs/manta-dfu-$(date '+%Y%m%d-%H%M%S')-$$.log"
@@ -180,7 +181,7 @@ flash() {
     cleanup() {
         local rc=$?
         trap - EXIT
-        if (( klipper_stopped == 1 )); then
+        if (( KLIPPER_STOPPED == 1 )); then
             if sudo systemctl start klipper; then
                 echo "Se ha intentado recuperar el servicio Klipper tras una salida inesperada." >&2
             else
@@ -194,7 +195,7 @@ flash() {
 
     echo "Deteniendo temporalmente Klipper para liberar el puerto USB de la Manta..."
     sudo systemctl stop klipper || die "No se pudo detener Klipper."
-    klipper_stopped=1
+    KLIPPER_STOPPED=1
     sleep 2
 
     echo "Ejecutando make flash sobre el artefacto verificado..."
@@ -211,13 +212,13 @@ flash() {
         else
             echo "make flash terminó con código $flash_status; consulta $flash_log" >&2
             sudo systemctl start klipper || die "Fallo DFU y tampoco se pudo reiniciar Klipper."
-            klipper_stopped=0
+            KLIPPER_STOPPED=0
             die "No se acepta el resultado de make flash; se conserva el estado MANTA_DFU_FLASHING."
         fi
     fi
 
     sudo systemctl start klipper || die "No se pudo iniciar Klipper después de DFU."
-    klipper_stopped=0
+    KLIPPER_STOPPED=0
     wait_for_ready
     for service in klipper klipper-mcu moonraker; do
         [[ "$(systemctl is-active "$service" 2>/dev/null || true)" == active ]] ||

@@ -97,6 +97,7 @@ La Manta E3EZ admite el flasheo directo mediante `make flash FLASH_DEVICE=/dev/s
 4. Detener Klipper para liberar el puerto, ejecutar `make flash` desde el worktree aislado y volver a iniciar Klipper.
 5. Esperar que la MCU vuelva a enumerarse y que Moonraker informe `READY`; comprobar también que `print_stats.state` continúa inactivo.
 6. Si la transferencia no se puede verificar o Klipper no vuelve a `READY`, no continuar con el CB1. Conservar el log DFU y recuperar la placa con el método de recuperación documentado para la Manta.
+7. Si la descarga aparece completada y Klipper vuelve a `READY`, pero un fallo de cierre deja la fase `MANTA_DFU_FLASHING`, usar `--recover-manta-dfu <log>`. El comando comprueba la evidencia del log y la salud del sistema, exige confirmación y solo reconcilia el estado; no vuelve a flashear.
 
 BIGTREETECH documenta que `dfu-util: Error during download get_status` puede aparecer después de `File downloaded successfully`; el actualizador solo acepta esa combinación como advertencia y, aun así, exige reconexión serie y Klipper `READY`. El estado `READY` demuestra comunicación, pero no constituye una lectura criptográfica del firmware cargado.
 

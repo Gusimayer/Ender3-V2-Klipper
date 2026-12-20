@@ -60,6 +60,7 @@ usage() {
 Uso:
   bash scripts/update_system.sh --check
   bash scripts/update_system.sh --update
+  bash scripts/update_system.sh --recover-manta-dfu /ruta/al/log-dfu.log
   bash scripts/update_system.sh --help
 
 --check
@@ -86,6 +87,9 @@ Uso:
 La fase se guarda en ~/klipper-firmware/update-state/phase.
 Vuelve a ejecutar exactamente --update para reanudar; no borres ese estado.
 El flasheo DFU de la Manta usa la conexión USB entre CB1 y MCU: no requiere microSD ni pulsar botones.
+Si el proceso se interrumpe después de completar la descarga y Klipper vuelve a READY,
+usa --recover-manta-dfu con el log exacto: solo verifica evidencias y cambia la fase;
+nunca vuelve a flashear.
 No reinicia el CB1.
 Las actualizaciones de Klipper Host, Moonraker, Mainsail, Crowsnest y
 KlipperScreen siguen haciéndose desde Mainsail > Update Manager.
@@ -371,6 +375,48 @@ run_check() {
     echo "CHECK COMPLETADO: no se han realizado cambios."
 }
 
+recover_manta_dfu() {
+    local log artifact answer
+    [[ "$(get_state)" == MANTA_DFU_FLASHING ]] ||
+        die "La recuperación solo se admite cuando la fase guardada es MANTA_DFU_FLASHING."
+    [[ "$#" -eq 1 ]] || die "Uso: --recover-manta-dfu /ruta/al/log-dfu.log"
+
+    log="$(readlink -f -- "$1" 2>/dev/null || true)"
+    [[ -n "$log" && -f "$log" && -s "$log" ]] ||
+        die "No existe el log DFU indicado."
+    case "$log" in
+        "$FIRMWARE_ROOT"/update-logs/manta-dfu-*.log) ;;
+        *) die "El log debe estar dentro de $FIRMWARE_ROOT/update-logs y tener nombre manta-dfu-*.log." ;;
+    esac
+
+    # Accept only proof that the STM32G0B1 payload was downloaded at the
+    # configured 8 KiB bootloader offset. Runtime READY is checked separately.
+    grep -Fq 'Downloading element to address = 0x08002000' "$log" ||
+        die "El log no demuestra escritura en la dirección esperada 0x08002000."
+    grep -Fq 'Download done.' "$log" ||
+        die "El log no contiene la confirmación de fin de descarga DFU."
+    grep -Fq 'File downloaded successfully' "$log" ||
+        die "El log no confirma que dfu-util completó la descarga."
+
+    section "RECUPERACIÓN DE ESTADO TRAS DFU"
+    check_platform
+    check_health 1
+    artifact="$(readlink -f "$FIRMWARE_ROOT/artifacts/manta/current/klipper-manta-stm32g0b1.bin")"
+    [[ -s "$artifact" ]] || die "No se encuentra el artefacto Manta validado."
+    bash "$MANTA_FLASHER" --check "$artifact"
+
+    printf 'Evidencia DFU: %s\n' "$log"
+    echo "La descarga terminó y la Manta vuelve a estar comunicada; Klipper está READY."
+    echo "Esta recuperación no detiene servicios ni vuelve a escribir firmware."
+    read -r -p "Escribe exactamente MANTA DFU RECUPERADO para avanzar a MANTA_VERIFIED: " answer
+    [[ "$answer" == "MANTA DFU RECUPERADO" ]] ||
+        die "No se confirma la recuperación; la fase MANTA_DFU_FLASHING se conserva."
+
+    set_state MANTA_VERIFIED
+    echo "Fase actualizada a MANTA_VERIFIED. No se ha repetido el flasheo."
+    echo "Revisa Mainsail y, cuando esté todo correcto, ejecuta: bash scripts/update_system.sh --update"
+}
+
 run_update() {
     local phase
     phase="$(get_state)"
@@ -420,5 +466,6 @@ case "${1:-}" in
     --help|-h) usage ;;
     --check) [[ $# -eq 1 ]] || die "Argumentos adicionales no permitidos."; run_check ;;
     --update) [[ $# -eq 1 ]] || die "Argumentos adicionales no permitidos."; run_update ;;
+    --recover-manta-dfu) [[ $# -eq 2 ]] || die "Uso: --recover-manta-dfu /ruta/al/log-dfu.log"; recover_manta_dfu "$2" ;;
     *) usage; exit 2 ;;
 esac

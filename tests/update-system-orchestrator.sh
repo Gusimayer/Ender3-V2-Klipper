@@ -239,6 +239,22 @@ bash "$ROOT/scripts/update_system.sh" --update
 after="$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")"
 [[ "$before" == "$after" ]]
 
+# An interrupted state may be recovered only with a matching DFU log and READY checks.
+mkdir -p "$FIRMWARE_ROOT/update-logs"
+RECOVER_LOG="$FIRMWARE_ROOT/update-logs/manta-dfu-20261220-133157-13910.log"
+cat > "$RECOVER_LOG" <<'LOG'
+Downloading element to address = 0x08002000, size = 47384
+Download done.
+File downloaded successfully
+Submitting leave request...
+dfu-util: Error during download get_status
+LOG
+printf 'MANTA_DFU_FLASHING\n' > "$FIRMWARE_ROOT/update-state/phase"
+printf 'MANTA DFU RECUPERADO\n' | bash "$ROOT/scripts/update_system.sh" --recover-manta-dfu "$RECOVER_LOG"
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_VERIFIED ]]
+! grep -q '^MANTA_DFU --flash ' "$TEST_LOG"
+printf 'COMPLETE\n' > "$FIRMWARE_ROOT/update-state/phase"
+
 # A health failure caused by the APT phase must stop before building or staging firmware.
 FAIL_HEALTH="$TMP/health-after-apt"
 mkdir -p "$FAIL_HEALTH/home" "$FAIL_HEALTH/firmware-root/profiles/manta-stm32g0b1" "$FAIL_HEALTH/firmware-root/profiles/cb1-linux"

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-20 — Corrección del cierre DFU y recuperación segura de fase
+
+- Corregido el alcance del indicador de Klipper detenido: ahora es global y permanece disponible para el manejador EXIT después de que termine la función de flasheo.
+- Añadido `--recover-manta-dfu <log>` para reconciliar una fase `MANTA_DFU_FLASHING` cuando el registro acredita descarga completa a `0x08002000` y la Manta vuelve a comunicar con Klipper READY.
+- La recuperación comprueba plataforma, servicios, estado inactivo, artefacto y preflight DFU; requiere confirmación exacta y nunca vuelve a escribir firmware.
+- Añadida prueba simulada de recuperación de fase y actualizada la documentación operativa.
+- El error observado tras la escritura del 20 de diciembre fue un fallo de alcance de variable en el manejador EXIT; la transferencia DFU y la vuelta a READY quedaron registradas antes de ese error.
+
+
 ## 2026-12-20 — Flasheo Manta E3EZ por USB DFU
 
 - Sustituido el paso obligatorio de microSD del actualizador por flasheo directo desde el CB1 usando `make flash FLASH_DEVICE=/dev/serial/by-id/...`.
