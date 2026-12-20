@@ -1,83 +1,82 @@
-# Scripts
+# Scripts de mantenimiento
 
-Herramientas de diagnóstico, copia de seguridad y mantenimiento de la Ender 3 V2 con Manta E3EZ y CB1.
+Herramientas para la Ender 3 V2 con BIGTREETECH Manta E3EZ (STM32G0B1) y CB1. El conjunto completo se utiliza desde la raíz del repositorio clonado en `~/Ender3-V2-Klipper`.
+
+## Guía paso a paso
+
+Lee primero [docs/maintenance/GUIA-USO-SCRIPTS.md](../docs/maintenance/GUIA-USO-SCRIPTS.md). Incluye descarga, instalación, requisitos, comandos, confirmaciones, fases, recuperación y límites de seguridad.
+
+## Actualizador coordinado: update_system.sh
+
+~~~bash
+# Ayuda
+bash scripts/update_system.sh --help
+
+# Preflight de solo lectura (no refresca APT)
+bash scripts/update_system.sh --check
+
+# Ejecutar o reanudar la fase pendiente
+bash scripts/update_system.sh --update
+
+# Recuperar únicamente el estado DFU, si el log demuestra descarga completa
+bash scripts/update_system.sh --recover-manta-dfu /ruta/al/log-dfu.log
+~~~
+
+El orquestador debe ejecutarse como usuario normal, no con sudo delante de todo el comando. Utiliza sudo para las acciones privilegiadas. La actualización completa puede requerir varias ejecuciones del mismo `--update`:
+
+1. Backup y APT selectivo; compilación/preflight de la Manta.
+2. Confirmación y flasheo Manta por USB DFU.
+3. Verificación CB1 y sustitución transaccional del ejecutable Linux MCU.
+
+Confirmaciones literales:
+- `ACTUALIZAR APT`, solo si hay paquetes elegibles.
+- `FLASH MANTA DFU`.
+- `INSTALAR CB1 MCU`.
+
+El script comprueba la identidad CB1, Trixie/ARM64, servicios, Klipper READY, estado de impresión, disponibilidad SCHED_FIFO, hashes y estado de MCU. Excluye kernel, DTB, U-Boot y `armbian-firmware`. No realiza `full-upgrade`, no actualiza Klipper Host/Moonraker/Mainsail/Crowsnest/KlipperScreen y no reinicia el CB1.
+
+El estado persistente se guarda bajo `~/klipper-firmware/update-state/phase`. Nunca lo borres o edites para forzar una fase. En `COMPLETE`, esta versión no repite el ciclo y no ofrece aún un comando de nuevo ciclo recurrente. No está diseñada para cron ni para ejecución desatendida.
 
 ## diagnose.sh
 
-Primer script del proyecto. Genera un informe de solo lectura con:
-- Sistema operativo, kernel, arquitectura, almacenamiento y memoria.
-- Revisiones Git y estado de los repositorios de Klipper y componentes.
-- Estado de servicios systemd.
-- Dispositivos serie de las MCU y socket de Klipper.
-- Paquetes actualizables según la caché APT local.
-- Simulación `apt-get -s upgrade`, sin instalar ni retirar paquetes.
+Genera un informe de solo lectura sobre sistema, almacenamiento, memoria, versiones/repositorios, servicios, dispositivos serie y simulación APT local.
 
-No necesita `sudo`, no ejecuta `apt update`, no reinicia servicios, no modifica archivos ni flashea firmware.
+~~~bash
+bash scripts/diagnose.sh
+bash scripts/diagnose.sh --help
+~~~
 
-### Ejecución
+No requiere sudo ni ejecuta `apt update`. Revisa la salida y elimina datos privados antes de compartirla.
 
-Desde el CB1, una vez descargado el script:
+## backup_full.sh
 
-```bash
-chmod +x diagnose.sh
-./diagnose.sh
-```
+Backup privilegiado de rutas seleccionadas, binario MCU CB1 y configuración relevante de sistema/red/arranque.
 
-Ayuda:
+~~~bash
+sudo bash scripts/backup_full.sh
+~~~
 
-```bash
-./diagnose.sh --help
-```
+El orquestador lo ejecuta automáticamente al iniciar su fase APT. Los archivos quedan en `~/backups/ender3-v2/`, con permisos privados, TAR.GZ, manifiesto y checksum. No es imagen completa de microSD ni backup bare-metal probado.
 
-El informe se imprime en pantalla. Antes de compartirlo públicamente, revisa y elimina cualquier dato privado que pudiera aparecer.
+## firmware_manager.sh
 
-## Guía completa
+Mantiene perfiles y worktrees de compilación separados de `~/klipper`.
 
-Consulta [la guía de instalación y uso](../docs/maintenance/GUIA-USO-SCRIPTS.md) para descargar el conjunto completo, conservar la estructura de carpetas, instalarlo en el CB1 y conocer las opciones de cada herramienta.
+~~~bash
+bash scripts/firmware_manager.sh --status
+bash scripts/firmware_manager.sh --configure manta
+bash scripts/firmware_manager.sh --configure cb1
+bash scripts/firmware_manager.sh --build manta
+bash scripts/firmware_manager.sh --build cb1
+~~~
 
-## update_system.sh
+Configurar y compilar no flashea ni instala. Los perfiles deben comprobarse contra el hardware y el commit fuente debe estar limpio y coincidir con el worktree. El flujo normal `update_system.sh --update` gestiona estas tareas y no requiere invocar manualmente los builds para saltarse fases.
 
-Actualizador conservador de paquetes Debian para la imagen BIGTREETECH CB1 con Debian 13 Trixie.
+## Herramientas de firmware auxiliares
 
-### Modo de comprobación
+- `flash_manta_dfu.sh`: preflight y flasheo USB DFU de la Manta. El flujo normal lo invoca el orquestador.
+- `install_cb1_mcu.sh`: instalador transaccional del ejecutable Linux MCU; el flujo normal lo invoca mediante sudo.
+- `prepare_manta_sd.sh`: utilidad de staging para el método microSD alternativo/manual; no forma parte del flujo DFU actual.
+- `backup.sh`: backup de usuario de árboles y datos; el orquestador usa el backup privilegiado `backup_full.sh`.
 
-```bash
-./update_system.sh --check
-```
-
-Utiliza la caché APT local para simular las actualizaciones. No refresca índices,
-no instala ni elimina paquetes y no requiere `sudo`.
-
-### Modo de actualización
-
-Descarga ambos scripts en el mismo directorio y ejecútalo desde allí:
-
-```bash
-./update_system.sh --update
-```
-
-El procedimiento utiliza `backup_full.sh` (ubicado junto a `update_system.sh`), actualiza los índices APT, vuelve a simular las actualizaciones y exige escribir exactamente `ACTUALIZAR APT` antes de instalar. La Manta se flashea directamente por USB DFU con `make flash`, previa confirmación `FLASH MANTA DFU`; el firmware MCU del CB1 requiere después su confirmación independiente `INSTALAR CB1 MCU`.
-
-### Exclusiones y límites de seguridad
-
-- Excluye expresamente `linux-image-vendor-sunxi64`,
-  `linux-dtb-vendor-sunxi64` y
-  `linux-u-boot-bigtreetech-cb1-vendor`.
-- Excluye `armbian-firmware` para revisión independiente.
-- Respeta los paquetes retenidos mediante `apt-mark hold`.
-- Solo solicita actualizar paquetes ya instalados (`--only-upgrade`).
-- Cancela si la simulación propone eliminar paquetes o actualizar paquetes
-  que no estaban en la lista autorizada.
-- No ejecuta `full-upgrade` ni `dist-upgrade`.
-- No actualiza Klipper, Moonraker ni componentes Git.
-- Flashea la Manta por USB DFU mediante `make flash FLASH_DEVICE=/dev/serial/by-id/...`, después de validar el artefacto y recibir confirmación expresa.
-- Verifica la reenumeración de la MCU y el retorno de Klipper a `READY`; deja una pausa antes de actualizar la MCU CB1.
-- Si una interrupción deja `MANTA_DFU_FLASHING` pese a que el log acredita la descarga completa y Klipper está `READY`, `--recover-manta-dfu <log>` permite reconciliar la fase sin volver a flashear.
-- La fase CB1 instala el ejecutable Linux MCU mediante el instalador transaccional, con confirmación independiente.
-- El actualizador se ejecuta como usuario normal y eleva privilegios con `sudo` solo en las operaciones que lo necesitan, incluida la instalación de la MCU CB1.
-- Antes del backup, APT o firmware, comprueba como root que el kernel permite `SCHED_FIFO` a la prioridad que usa Klipper; si falla, cancela sin modificar el sistema.
-- Después de APT y antes de cada compilación MCU, vuelve a comprobar Klipper `READY`, comunicación MCU, servicios y estado de impresión.
-- El instalador repite la prueba `SCHED_FIFO` antes de detener servicios y cancela sin sustituir el ejecutable si falla.
-- No reinicia automáticamente el CB1.
-
-La implementación candidata de `--update` coordina APT, backup, compilación y flasheo Manta por USB DFU, pausa de verificación, reanudación y actualización CB1. El estado se conserva en `~/klipper-firmware/update-state/phase`. Sigue en revisión y no debe ejecutarse en la impresora operativa hasta completar pruebas controladas de fallo y recuperación. Consulta la guía completa para el procedimiento y sus límites.
+No ejecutes los flasher/installer auxiliares directamente para saltarte comprobaciones del orquestador. Consulta la guía completa antes de cualquier operación modificadora.
