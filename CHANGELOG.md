@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-20 — Actualizador de firmware independiente y documentación simplificada
+
+- Se elimina APT del flujo del actualizador: la opción 1 se limita al firmware STM32G0B1 de Manta y a la MCU Linux del CB1.
+- Se renombra la opción principal del menú a «ACTUALIZAR FIRMWARE».
+- Se reorganiza el menú con comprobación previa, diagnóstico, estado de firmware, ayuda paso a paso y salida.
+- Se añade una guía de ejecución para principiantes y se convierte en el punto de entrada desde README y el índice de documentación.
+- Se simplifica la portada de mantenimiento para priorizar las instrucciones prácticas.
+- Se actualizan las pruebas simuladas para asegurar que el actualizador no invoca APT.
+
 ## 2026-12-20 — Menú interactivo y actualización completa en una sesión
 
 - El actualizador abre un menú cuando se ejecuta sin argumentos o con `--menu`.
