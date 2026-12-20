@@ -18,12 +18,10 @@ Este índice organiza los procedimientos de instalación, migración, configurac
 - [BLTouch, ADXL345 y cámara](peripherals/README.md)
 
 ## Mantenimiento
-- [Guía paso a paso del actualizador](maintenance/GUIA-USO-SCRIPTS.md)
-- [Estado actual y resultado de la ejecución real](maintenance/ESTADO-ACTUAL.md)
+- [Guía paso a paso del actualizador con menú](maintenance/GUIA-USO-SCRIPTS.md)
+- [Estado actual del actualizador](maintenance/ESTADO-ACTUAL.md)
 - [Mantenimiento y actualizaciones](maintenance/README.md)
 - [Protocolo y registro de validación](maintenance/VALIDACION-CONTROLADA.md)
 
 ## Recuperación
 - [Backups y recuperación](recovery/README.md)
-
-Los documentos distinguen entre pruebas automatizadas simuladas, operaciones realizadas en el CB1 de referencia y validaciones funcionales que siguen pendientes.
