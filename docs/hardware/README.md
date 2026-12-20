@@ -68,6 +68,6 @@ Crowsnest inicia ustreamer con `/dev/video0`, puerto local 8080, resolución 640
 
 ## Navegación del proyecto
 
-[⌂ Inicio](../../README.md) · [← Inicio](../../README.md) · [Siguiente → Instalación](../installation/README.md)
+[⌂ Inicio](../../README.md) · [← Menú](../../README.md) · [Siguiente → 02 · Instalación](../installation/README.md)
 
-[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
+[Índice de documentación](../README.md) · [Índice técnico](../README.md)
