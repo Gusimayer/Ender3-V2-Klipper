@@ -239,6 +239,179 @@ bash "$ROOT/scripts/update_system.sh" --update
 after="$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")"
 [[ "$before" == "$after" ]]
 
+# The interactive full-cycle command can start a new maintenance cycle from
+# COMPLETE, then execute APT, Manta DFU and CB1 in one supervised session.
+printf 'INICIAR NUEVO CICLO\\nACTUALIZAR APT\\nFLASH MANTA DFU\\nMANTA VERIFICADA\\n' |
+  bash "$ROOT/scripts/update_system.sh" --update-all >"$SCENARIO/update-all.log"
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == COMPLETE ]]
+grep -q 'INICIAR NUEVO CICLO' "$SCENARIO/update-all.log"
+grep -q 'ACTUALIZACIÓN COMPLETA' "$SCENARIO/update-all.log"
+[[ "$(grep -c '^MANTA_DFU --flash ' "$TEST_LOG")" -eq 2 ]]
+[[ "$(grep -c '^INSTALL_CB1 ' "$TEST_LOG")" -eq 2 ]]
+
+# Declining a new cycle leaves COMPLETE intact.
+printf 'NO\\n' | bash "$ROOT/scripts/update_system.sh" --update-all >"$SCENARIO/cancel-new-cycle.log"
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == COMPLETE ]]
+! grep -q '^BACKUP
+mkdir -p "$FIRMWARE_ROOT/update-logs"
+RECOVER_LOG="$FIRMWARE_ROOT/update-logs/manta-dfu-20261220-133157-13910.log"
+cat > "$RECOVER_LOG" <<'LOG'
+Downloading element to address = 0x08002000, size = 47384
+Download done.
+File downloaded successfully
+Submitting leave request...
+dfu-util: Error during download get_status
+LOG
+printf 'MANTA_DFU_FLASHING\n' > "$FIRMWARE_ROOT/update-state/phase"
+printf 'MANTA DFU RECUPERADO\n' | bash "$ROOT/scripts/update_system.sh" --recover-manta-dfu "$RECOVER_LOG"
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_VERIFIED ]]
+! grep -q '^MANTA_DFU --flash ' "$TEST_LOG"
+printf 'COMPLETE\n' > "$FIRMWARE_ROOT/update-state/phase"
+
+# A health failure caused by the APT phase must stop before building or staging firmware.
+FAIL_HEALTH="$TMP/health-after-apt"
+mkdir -p "$FAIL_HEALTH/home" "$FAIL_HEALTH/firmware-root/profiles/manta-stm32g0b1" "$FAIL_HEALTH/firmware-root/profiles/cb1-linux"
+export HOME="$FAIL_HEALTH/home" FIRMWARE_ROOT="$FAIL_HEALTH/firmware-root" TEST_LOG="$FAIL_HEALTH/actions.log"
+export MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=0 MOCK_APT_INSTALL_FAIL=0 MOCK_APT_SYSTEM_DOWN=1 MOCK_RT_SCHEDULER_FAIL=0
+export MOCK_SYSTEMCTL_INACTIVE_FILE="$FAIL_HEALTH/systemctl.inactive"
+rc=0
+printf 'ACTUALIZAR APT\n' | bash "$ROOT/scripts/update_system.sh" --update >"$FAIL_HEALTH/output.log" 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_COMPLETED ]]
+! grep -q '^FIRMWARE_MANAGER ' "$TEST_LOG"
+! grep -q '^MANTA_DFU --flash ' "$TEST_LOG"
+unset MOCK_SYSTEMCTL_INACTIVE_FILE
+export MOCK_APT_SYSTEM_DOWN=0
+
+# Backup failure must stop before APT and must not advance persistent state.
+FAIL_SCENARIO="$TMP/backup-failure"
+mkdir -p "$FAIL_SCENARIO"
+export FIRMWARE_ROOT="$FAIL_SCENARIO/firmware-root"
+export HOME="$FAIL_SCENARIO/home"
+mkdir -p "$HOME" "$FIRMWARE_ROOT/profiles/manta-stm32g0b1" "$FIRMWARE_ROOT/profiles/cb1-linux"
+export TEST_LOG="$FAIL_SCENARIO/actions.log"
+export MOCK_BACKUP_FAIL=1
+rc=0
+bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
+[[ "$rc" -ne 0 ]]
+[[ ! -e "$FIRMWARE_ROOT/update-state/phase" ]]
+grep -q '^BACKUP$' "$TEST_LOG"
+! grep -q '^APT update$' "$TEST_LOG"
+
+
+# APT failure must leave START (no phase file) and must not build Manta.
+FAIL_APT="$TMP/apt-failure"
+mkdir -p "$FAIL_APT/home" "$FAIL_APT/firmware-root/profiles/manta-stm32g0b1" "$FAIL_APT/firmware-root/profiles/cb1-linux"
+export HOME="$FAIL_APT/home" FIRMWARE_ROOT="$FAIL_APT/firmware-root" TEST_LOG="$FAIL_APT/actions.log"
+export MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=1
+rc=0
+bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
+[[ "$rc" -ne 0 && ! -e "$FIRMWARE_ROOT/update-state/phase" ]]
+! grep -q '^FIRMWARE_MANAGER ' "$TEST_LOG"
+
+# Manta build and DFU-preflight failures must retain APT_COMPLETED for safe retry.
+for failure in manager preflight; do
+  FAIL_DIR="$TMP/manta-$failure"
+  mkdir -p "$FAIL_DIR/home" "$FAIL_DIR/firmware-root/profiles/manta-stm32g0b1" "$FAIL_DIR/firmware-root/profiles/cb1-linux"
+  export HOME="$FAIL_DIR/home" FIRMWARE_ROOT="$FAIL_DIR/firmware-root" TEST_LOG="$FAIL_DIR/actions.log"
+  mkdir -p "$FIRMWARE_ROOT/update-state"
+  printf 'APT_COMPLETED\n' > "$FIRMWARE_ROOT/update-state/phase"
+  export MOCK_APT_UPDATE_FAIL=0 MOCK_MANAGER_FAIL= MOCK_DFU_PREFLIGHT_FAIL=0
+  if [[ "$failure" == manager ]]; then export MOCK_MANAGER_FAIL=manta; else export MOCK_DFU_PREFLIGHT_FAIL=1; fi
+  rc=0
+  bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
+  [[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_COMPLETED ]]
+done
+unset MOCK_DFU_PREFLIGHT_FAIL
+
+# A DFU flash failure must retain MANTA_DFU_FLASHING and must never install CB1.
+FAIL_DFU="$TMP/manta-dfu-failure"
+mkdir -p "$FAIL_DFU/home" "$FAIL_DFU/firmware-root/profiles/manta-stm32g0b1" "$FAIL_DFU/firmware-root/profiles/cb1-linux"
+export HOME="$FAIL_DFU/home" FIRMWARE_ROOT="$FAIL_DFU/firmware-root" TEST_LOG="$FAIL_DFU/actions.log"
+mkdir -p "$FIRMWARE_ROOT/update-state" "$FIRMWARE_ROOT/artifacts/manta/build" "$FIRMWARE_ROOT/artifacts/manta"
+printf 'MANTA_DFU_PENDING\n' > "$FIRMWARE_ROOT/update-state/phase"
+printf 'fake manta firmware\n' > "$FIRMWARE_ROOT/artifacts/manta/build/klipper-manta-stm32g0b1.bin"
+ln -s "$FIRMWARE_ROOT/artifacts/manta/build" "$FIRMWARE_ROOT/artifacts/manta/current"
+export MOCK_DFU_PREFLIGHT_FAIL=0 MOCK_DFU_FLASH_FAIL=1
+rc=0
+printf 'FLASH MANTA DFU\n' | bash "$ROOT/scripts/update_system.sh" --update >/dev/null 2>&1 || rc=$?
+[[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_DFU_FLASHING ]]
+! grep -q '^INSTALL_CB1 ' "$TEST_LOG"
+unset MOCK_DFU_FLASH_FAIL
+
+# CB1 installer failure must retain MANTA_VERIFIED; it must not claim COMPLETE.
+FAIL_CB1="$TMP/cb1-failure"
+mkdir -p "$FAIL_CB1/home" "$FAIL_CB1/firmware-root/profiles/manta-stm32g0b1" "$FAIL_CB1/firmware-root/profiles/cb1-linux"
+export HOME="$FAIL_CB1/home" FIRMWARE_ROOT="$FAIL_CB1/firmware-root" TEST_LOG="$FAIL_CB1/actions.log"
+mkdir -p "$FIRMWARE_ROOT/update-state" "$FIRMWARE_ROOT/artifacts/cb1/build" "$FIRMWARE_ROOT/artifacts/cb1"
+printf 'MANTA_VERIFIED\n' > "$FIRMWARE_ROOT/update-state/phase"
+printf 'fake cb1 executable\n' > "$FIRMWARE_ROOT/artifacts/cb1/build/klipper-mcu-cb1"
+chmod 700 "$FIRMWARE_ROOT/artifacts/cb1/build/klipper-mcu-cb1"
+ln -s "$FIRMWARE_ROOT/artifacts/cb1/build" "$FIRMWARE_ROOT/artifacts/cb1/current"
+export MOCK_MANAGER_FAIL= MOCK_DFU_PREFLIGHT_FAIL=0 MOCK_INSTALL_FAIL=1
+rc=0
+bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
+[[ "$rc" -ne 0 && "$(cat "$FIRMWARE_ROOT/update-state/phase")" == MANTA_VERIFIED ]]
+
+# --check and an already-COMPLETE --update must not require git/make.
+NO_BUILD_BIN="$TMP/no-build-bin"
+mkdir -p "$NO_BUILD_BIN"
+for cmd in bash dirname dpkg df systemctl curl apt-get find awk timeout python3 sha256sum cat; do
+  target="$(command -v "$cmd")"
+  ln -s "$target" "$NO_BUILD_BIN/$cmd"
+done
+for cmd in dpkg df systemctl curl apt-get; do
+  ln -sf "$SCENARIO/mock-bin/$cmd" "$NO_BUILD_BIN/$cmd"
+done
+export HOME="$SCENARIO/home" FIRMWARE_ROOT="$SCENARIO/firmware-root" TEST_LOG="$SCENARIO/actions.log"
+env PATH="$NO_BUILD_BIN" CI=true UPDATE_SYSTEM_TEST_MODE=1 \
+  UPDATE_SYSTEM_OS_RELEASE_FILE="$SCENARIO/os-release" \
+  UPDATE_SYSTEM_DEVICE_TREE_MODEL_FILE="$SCENARIO/device-tree/model" \
+  UPDATE_SYSTEM_DEVICE_TREE_COMPATIBLE_FILE="$SCENARIO/device-tree/compatible" \
+  UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial" \
+  UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh" \
+  UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh" \
+  UPDATE_SYSTEM_MANTA_FLASHER="$SCENARIO/flash-manta-dfu.sh" \
+  UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh" \
+  UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
+  HOME="$HOME" FIRMWARE_ROOT="$FIRMWARE_ROOT" \
+  /bin/bash "$ROOT/scripts/update_system.sh" --check >/dev/null
+env PATH="$NO_BUILD_BIN" CI=true UPDATE_SYSTEM_TEST_MODE=1 \
+  UPDATE_SYSTEM_OS_RELEASE_FILE="$SCENARIO/os-release" \
+  UPDATE_SYSTEM_DEVICE_TREE_MODEL_FILE="$SCENARIO/device-tree/model" \
+  UPDATE_SYSTEM_DEVICE_TREE_COMPATIBLE_FILE="$SCENARIO/device-tree/compatible" \
+  UPDATE_SYSTEM_SERIAL_DIR="$SCENARIO/serial" \
+  UPDATE_SYSTEM_BACKUP_SCRIPT="$SCENARIO/backup.sh" \
+  UPDATE_SYSTEM_FIRMWARE_MANAGER="$SCENARIO/firmware-manager.sh" \
+  UPDATE_SYSTEM_MANTA_FLASHER="$SCENARIO/flash-manta-dfu.sh" \
+  UPDATE_SYSTEM_CB1_INSTALLER="$SCENARIO/install-cb1.sh" \
+  UPDATE_SYSTEM_MOONRAKER="http://mock.invalid" \
+  HOME="$HOME" FIRMWARE_ROOT="$FIRMWARE_ROOT" \
+  /bin/bash "$ROOT/scripts/update_system.sh" --update >/dev/null
+# An interrupted/failed APT package transaction must fail closed on retry.
+FAIL_APT_INSTALL="$TMP/apt-install-failure"
+mkdir -p "$FAIL_APT_INSTALL/home" "$FAIL_APT_INSTALL/firmware-root/profiles/manta-stm32g0b1" "$FAIL_APT_INSTALL/firmware-root/profiles/cb1-linux"
+export HOME="$FAIL_APT_INSTALL/home" FIRMWARE_ROOT="$FAIL_APT_INSTALL/firmware-root" TEST_LOG="$FAIL_APT_INSTALL/actions.log"
+export MOCK_BACKUP_FAIL=0 MOCK_APT_UPDATE_FAIL=0 MOCK_APT_INSTALL_FAIL=1
+rc=0
+printf 'ACTUALIZAR APT\n' | bash "$ROOT/scripts/update_system.sh" --update >"$FAIL_APT_INSTALL/output.log" 2>&1 || rc=$?
+if [[ ! -f "$FIRMWARE_ROOT/update-state/phase" || "$(cat "$FIRMWARE_ROOT/update-state/phase")" != APT_INSTALLING ]]; then
+  cat "$FAIL_APT_INSTALL/output.log" >&2
+  echo "Expected APT_INSTALLING after injected APT install failure (exit=$rc)." >&2
+  exit 1
+fi
+[[ "$rc" -ne 0 ]]
+install_calls_before="$(grep -c '^APT --only-upgrade install ' "$TEST_LOG")"
+export MOCK_APT_INSTALL_FAIL=0
+rc=0
+bash "$ROOT/scripts/update_system.sh" --update </dev/null >/dev/null 2>&1 || rc=$?
+install_calls_after="$(grep -c '^APT --only-upgrade install ' "$TEST_LOG")"
+[[ "$rc" -ne 0 && "$install_calls_before" == "$install_calls_after" ]]
+[[ "$(cat "$FIRMWARE_ROOT/update-state/phase")" == APT_INSTALLING ]]
+
+echo "PASS: update_system success, resume, idempotency and injected failure tests completed."
+ <(tail -n 0 "$TEST_LOG")
+
 # An interrupted state may be recovered only with a matching DFU log and READY checks.
 mkdir -p "$FIRMWARE_ROOT/update-logs"
 RECOVER_LOG="$FIRMWARE_ROOT/update-logs/manta-dfu-20261220-133157-13910.log"
