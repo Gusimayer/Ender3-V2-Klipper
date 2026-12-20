@@ -44,7 +44,6 @@ bash scripts/update_system.sh --recover-manta-dfu /ruta/al/log-dfu.log
 
 Confirmaciones literales:
 - `INICIAR NUEVO CICLO` al comenzar otro ciclo desde `COMPLETE`.
-- `ACTUALIZAR APT`, solo si hay paquetes elegibles.
 - `FLASH MANTA DFU`, si la Manta necesita ser reprogramada.
 - `MANTA VERIFICADA`, después del control visual de Mainsail.
 - `INSTALAR CB1 MCU`, si cambia el ejecutable instalado.
