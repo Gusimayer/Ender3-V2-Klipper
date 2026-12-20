@@ -496,8 +496,8 @@ run_update_all() {
             COMPLETE)
                 check_health 0
                 echo
-                echo "========== ACTUALIZACIÓN COMPLETA =========="
-                echo "APT, Manta y MCU Linux CB1 han finalizado o ya estaban actualizados."
+                echo "========== ACTUALIZACIÓN DE FIRMWARE COMPLETA =========="
+                echo "Manta y MCU Linux CB1 han finalizado o ya estaban actualizados."
                 echo "No se ha reiniciado el CB1."
                 return 0
                 ;;
