@@ -90,6 +90,6 @@ Esto acredita carga de configuración y comunicación básica. No sustituye a la
 
 ## Navegación del proyecto
 
-[⌂ Inicio](../../README.md) · [← Instalación](../installation/README.md) · [Siguiente → Periféricos](../peripherals/README.md)
+[⌂ Inicio](../../README.md) · [← Instalación](../installation/README.md) · [Siguiente → 04 · Periféricos](../peripherals/README.md)
 
-[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
+[Índice de documentación](../README.md) · [Índice técnico](../README.md)
