@@ -1,5 +1,11 @@
 # Mantenimiento y actualizaciones
 
+**Guía paso a paso · 06 / 08 — Mantenimiento**
+
+[01 Hardware](../hardware/README.md)  ·  [02 Instalación](../installation/README.md)  ·  [03 Configuración](../configuration/README.md)  ·  [04 Periféricos](../peripherals/README.md)  ·  [05 Migración](../migration/README.md)  ·  **06 Mantenimiento**  ·  [07 Recuperación](../recovery/README.md)  ·  [08 Scripts](../../scripts/README.md)
+
+---
+
 [⌂ Inicio del proyecto](../../README.md) · [← Migración](../migration/README.md) · [Siguiente → Recuperación](../recovery/README.md)
 
 Esta sección explica cómo mantener la Ender 3 V2 con BIGTREETECH Manta E3EZ + CB1 con procedimientos seguros, verificables y separados por componente.
