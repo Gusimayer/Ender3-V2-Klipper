@@ -259,7 +259,7 @@ if [[ "$actual_phase" != COMPLETE ]]; then
   cat "$TEST_LOG" >&2
   exit 1
 fi
-if ! grep -q 'INICIAR NUEVO CICLO' "$SCENARIO/update-all.log" ||
+if ! grep -q 'El ciclo anterior figura como COMPLETE' "$SCENARIO/update-all.log" ||
    ! grep -q 'ACTUALIZACIÓN COMPLETA' "$SCENARIO/update-all.log"; then
   echo "Full-cycle output is missing expected prompts or completion banner." >&2
   cat "$SCENARIO/update-all.log" >&2
