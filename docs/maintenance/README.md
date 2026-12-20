@@ -18,11 +18,11 @@ Primero usa la opción 2 (comprobación previa). Si todo está correcto, selecci
 | Componente | Dónde se mantiene |
 |---|---|
 | Klipper Host, Moonraker, Mainsail, Crowsnest, KlipperScreen | Mainsail → Update Manager |
-| Paquetes del sistema operativo | Herramientas de mantenimiento del sistema, por separado |
+| Paquetes del sistema operativo | Mainsail → Update Manager → System Packages, si `enable_system_updates` está habilitado en Moonraker |
 | Firmware STM32G0B1 de Manta E3EZ | Actualizador de este repositorio |
 | MCU Linux del CB1 | Actualizador de este repositorio |
 
-El actualizador de este repositorio no ejecuta APT y no reinicia automáticamente el CB1.
+El actualizador de este repositorio no ejecuta APT y no reinicia automáticamente el CB1. Antes de aplicar System Packages, revisa los paquetes propuestos; no actualices kernel, DTB, U-Boot o `armbian-firmware` sin un procedimiento específico validado para CB1.
 
 ## Seguridad
 
