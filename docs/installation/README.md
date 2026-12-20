@@ -95,3 +95,11 @@ ls -l /dev/serial/by-id/
 ```
 
 Confirmar especialmente que el dispositivo USB de la Manta aparece bajo `/dev/serial/by-id/` antes de iniciar la validación de Klipper.
+
+---
+
+## Navegación del proyecto
+
+[⌂ Inicio](../../README.md) · [← Hardware](../hardware/README.md) · [Siguiente → Configuración](../configuration/README.md)
+
+[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
