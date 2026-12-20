@@ -43,7 +43,7 @@ case "$*" in
     attempts=0
     [[ ! -f "$state_file" ]] || attempts="$(cat "$state_file")"
     attempts=$((attempts + 1))
-    printf '%s\\n' "$attempts" > "$state_file"
+    printf '%s\n' "$attempts" > "$state_file"
     delay="${MOCK_READY_DELAY:-0}"
     if [[ "$attempts" -gt 1 && "$attempts" -le $((delay + 1)) ]]; then
       printf '{"result":{"state":"startup"}}'
