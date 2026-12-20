@@ -399,9 +399,9 @@ run_update() {
             check_realtime_scheduler
             sudo bash "$BACKUP_SCRIPT" || die "El backup falló; no se continuará."
             set_state FIRMWARE_PREPARED
-            phase=APT_COMPLETED
+            phase=FIRMWARE_PREPARED
             ;;
-        APT_COMPLETED)
+        FIRMWARE_PREPARED)
             ;;
         MANTA_DFU_PENDING|MANTA_WAITING_FOR_MANUAL_FLASH)
             ;;
@@ -415,7 +415,7 @@ run_update() {
     esac
 
     case "$phase" in
-        APT_COMPLETED) prepare_manta_phase ;;
+        FIRMWARE_PREPARED) prepare_manta_phase ;;
         MANTA_DFU_PENDING|MANTA_WAITING_FOR_MANUAL_FLASH) flash_manta_phase ;;
         MANTA_VERIFIED) install_cb1_phase ;;
     esac
