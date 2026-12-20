@@ -48,6 +48,34 @@ print("SCHED_FIFO disponible; política original restaurada.")
     printf '%s\n' "$output"
 }
 
+wait_for_klipper_ready() {
+    local timeout="${KLIPPER_READY_TIMEOUT:-45}"
+    local interval="${KLIPPER_READY_INTERVAL:-1}"
+    local started=$SECONDS info state last_state="sin respuesta de Moonraker"
+
+    [[ "$timeout" =~ ^[0-9]+$ ]] || timeout=45
+    [[ "$interval" =~ ^[0-9]+$ ]] || interval=1
+    (( timeout >= 1 )) || timeout=45
+    (( interval >= 1 )) || interval=1
+
+    printf 'Esperando READY de Klipper (máximo %ss)...\\n' "$timeout"
+    while (( SECONDS - started <= timeout )); do
+        info="$(curl --fail --silent --max-time 3 "$MOONRAKER/printer/info" 2>/dev/null || true)"
+        if [[ -n "$info" ]]; then
+            state="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("result",{}).get("state",""))' <<< "$info" 2>/dev/null || true)"
+            if [[ "$state" == ready ]]; then
+                echo "Klipper READY confirmado."
+                return 0
+            fi
+            [[ -z "$state" ]] || last_state="$state"
+        fi
+        sleep "$interval"
+    done
+
+    printf 'Klipper no confirmó READY en %ss (último estado: %s).\\n' "$timeout" "$last_state" >&2
+    return 1
+}
+
 recover_on_exit() {
     local rc=$?
     trap - EXIT INT TERM
@@ -83,16 +111,8 @@ recover_on_exit() {
         fi
         if systemctl is-active --quiet "$SERVICE_MCU" &&
             systemctl is-active --quiet "$SERVICE_HOST"; then
-            local recovery_info recovery_state
-            sleep 2
-            recovery_info="$(curl --fail --silent --show-error --max-time 8 "$MOONRAKER/printer/info" 2>/dev/null)" || recovery_info=""
-            if [[ -n "$recovery_info" ]]; then
-                recovery_state="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("result",{}).get("state",""))' <<< "$recovery_info" 2>/dev/null || true)"
-            else
-                recovery_state=""
-            fi
-            if [[ "$recovery_state" != ready ]]; then
-                echo "CRÍTICO: los servicios están activos, pero Klipper no ha confirmado READY tras la recuperación (estado: ${recovery_state:-sin respuesta})." >&2
+            if ! wait_for_klipper_ready; then
+                echo "CRÍTICO: los servicios están activos, pero Klipper no ha confirmado READY tras la recuperación." >&2
             fi
         fi
     fi
@@ -174,10 +194,8 @@ systemctl start "$SERVICE_HOST" || die "No arrancó Klipper."
 sleep 3
 systemctl is-active --quiet "$SERVICE_HOST" || die "Klipper no quedó activo."
 
-INFO="$(curl --fail --silent --show-error --max-time 8 "$MOONRAKER/printer/info")" ||
-    die "Moonraker no pudo consultar Klipper tras la instalación."
-STATE="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("result",{}).get("state",""))' <<< "$INFO")"
-[[ "$STATE" == ready ]] || die "Klipper no está ready tras la instalación (estado: $STATE)."
+wait_for_klipper_ready ||
+    die "Klipper no confirmó READY tras la instalación dentro del plazo de espera."
 PRINT="$(curl --fail --silent --show-error --max-time 8 "$MOONRAKER/printer/objects/query?print_stats=state")" ||
     die "No se pudo comprobar el estado de impresión tras la instalación."
 PSTATE="$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("result",{}).get("status",{}).get("print_stats",{}).get("state",""))' <<< "$PRINT")"
