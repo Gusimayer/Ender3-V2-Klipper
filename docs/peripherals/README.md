@@ -31,3 +31,11 @@ La consulta `--all` muestra `Frames per second: 255.000 (255/1)` en Streaming Pa
 En los logs de Crowsnest/ustreamer revisados anteriormente se observaron intervalos de 0,033 s (30 FPS) y 0,067 s (15 FPS). Por tanto, se mantiene `max_fps: 15` hasta verificar la visualización desde Mainsail y el comportamiento estable a una tasa superior.
 
 La prueba de visualización y el ajuste final de FPS siguen pendientes.
+
+---
+
+## Navegación del proyecto
+
+[⌂ Inicio](../../README.md) · [← Configuración](../configuration/README.md) · [Siguiente → Migración](../migration/README.md)
+
+[Índice de documentación](../README.md) · [Historial de cambios](../../CHANGELOG.md)
