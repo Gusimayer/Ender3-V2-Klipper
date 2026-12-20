@@ -49,13 +49,6 @@ FIRMWARE_ROOT="${FIRMWARE_ROOT:-$HOME_DIR/klipper-firmware}"
 STATE_DIR="$FIRMWARE_ROOT/update-state"
 STATE_FILE="$STATE_DIR/phase"
 
-PROTECTED_PACKAGES=(
-    linux-image-vendor-sunxi64
-    linux-dtb-vendor-sunxi64
-    linux-u-boot-bigtreetech-cb1-vendor
-    armbian-firmware
-)
-
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 section() { printf '\n========== %s ==========\n' "$1"; }
 
@@ -150,7 +143,7 @@ check_platform() {
 check_health() {
     local require_build_tools="${1:-1}"
     local audit available_kb service state info stats cmd
-    local -a required_commands=(apt-get dpkg timeout curl python3 systemctl sha256sum)
+    local -a required_commands=(dpkg timeout curl python3 systemctl sha256sum)
     if [[ "$require_build_tools" == 1 ]]; then
         required_commands+=(git make sudo find)
     else
@@ -176,38 +169,6 @@ check_health() {
         die "Klipper no está ready."
     python3 -c 'import json,sys; s=json.load(sys.stdin).get("result",{}).get("status",{}).get("print_stats",{}).get("state"); print("Estado impresión:",s); sys.exit(0 if s in ("standby","complete","cancelled") else 1)' <<< "$stats" ||
         die "La impresora está imprimiendo, pausada o en estado ambiguo."
-}
-
-collect_upgrade_candidates() {
-    local simulation
-    simulation="$(apt-get -s upgrade 2>&1)" || die "Falló la simulación APT: $simulation"
-    awk '/^Inst / {n=$2; sub(/:.*/,"",n); if(n!="") print n} /^Remv / {print "!!REMOVAL!!"}' <<< "$simulation"
-}
-
-simulate_explicit_upgrades() {
-    local -n packages_ref=$1
-    local output line name
-    local -A allowed=()
-    local removals=0 unexpected=0
-    (("${#packages_ref[@]}" > 0)) || { echo "No hay paquetes elegibles."; return 0; }
-    for name in "${packages_ref[@]}"; do allowed["$name"]=1; done
-    output="$(apt-get -s --only-upgrade install "${packages_ref[@]}" 2>&1)" ||
-        die "Falló la simulación selectiva: $output"
-    while IFS= read -r line; do
-        case "$line" in
-            "Remv "*) printf 'ELIMINACIÓN NO PERMITIDA: %s\n' "$line"; removals=1 ;;
-            "Inst "*)
-                name="$(awk '{print $2}' <<< "$line")"; name="${name%%:*}"
-                if [[ -z "${allowed[$name]+x}" ]]; then
-                    printf 'PAQUETE NO PREVISTO: %s\n' "$line"; unexpected=1
-                else
-                    printf '%s\n' "$line"
-                fi
-                ;;
-        esac
-    done <<< "$output"
-    (( removals == 0 )) || die "APT propone eliminar paquetes; se cancela."
-    (( unexpected == 0 )) || die "APT propone instalar/actualizar paquetes fuera de la lista permitida."
 }
 
 check_realtime_scheduler() {
