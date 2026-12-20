@@ -432,9 +432,6 @@ recover_manta_dfu() {
 run_update() {
     local phase
     phase="$(get_state)"
-    if [[ "$phase" == APT_INSTALLING ]]; then
-        die "La ejecución anterior se interrumpió durante la transacción APT. No se reintentará automáticamente. Revisa dpkg --audit y el estado de paquetes; conserva la fase APT_INSTALLING y solicita revisión antes de continuar."
-    fi
     if [[ "$phase" == MANTA_DFU_FLASHING ]]; then
         die "Un intento DFU anterior quedó interrumpido o no se verificó. No se repetirá automáticamente. Comprueba el estado de la Manta, dfu-util y Klipper; conserva esta fase para revisión."
     fi
