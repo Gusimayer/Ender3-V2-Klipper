@@ -89,8 +89,7 @@ Las actualizaciones de Klipper Host, Moonraker, Mainsail, Crowsnest y
 KlipperScreen, así como los paquetes del sistema, se gestionan por separado.
 Este menú solo programa el firmware de las dos MCU.
 
-IMPORTANTE: esta versión es candidata en rama de desarrollo. No usar en
-producción hasta revisión y validación controlada.
+IMPORTANTE: úsalo solo en el hardware indicado y con supervisión presencial.
 HELP
 }
 
@@ -318,7 +317,7 @@ install_cb1_phase() {
         sudo bash "$CB1_INSTALLER" "$artifact"
     fi
     set_state COMPLETE
-    echo "MANTENIMIENTO COMPLETADO. No se ha reiniciado el CB1."
+    echo "ACTUALIZACIÓN DE FIRMWARE COMPLETADA. No se ha reiniciado el CB1."
     echo "Comprueba Mainsail, sensores, BLTouch y realiza las pruebas funcionales de forma supervisada."
 }
 
@@ -401,6 +400,15 @@ run_update() {
             set_state FIRMWARE_PREPARED
             phase=FIRMWARE_PREPARED
             ;;
+        APT_COMPLETED)
+            # Backward compatibility: the previous release used this phase
+            # after backup/APT. The firmware-only updater never runs APT.
+            set_state FIRMWARE_PREPARED
+            phase=FIRMWARE_PREPARED
+            ;;
+        APT_INSTALLING)
+            die "El estado heredado APT_INSTALLING requiere revisar dpkg antes de actualizar firmware. No se realizará ninguna operación."
+            ;;
         FIRMWARE_PREPARED)
             ;;
         MANTA_DFU_PENDING|MANTA_WAITING_FOR_MANUAL_FLASH)
@@ -429,8 +437,8 @@ run_update_all() {
         check_platform
         check_health 1
         echo "El ciclo anterior figura como COMPLETE."
-        echo "Se puede iniciar otro ciclo: se revisarán los firmware"
-        echo "idénticos se omitirán cuando las comprobaciones de versión/perfil coincidan."
+        echo "Se volverán a comprobar las dos MCU y se omitirá la programación"
+        echo "cuando el firmware instalado ya coincida con el artefacto esperado."
         read -r -p "Escribe exactamente INICIAR NUEVO CICLO para continuar: " answer
         [[ "$answer" == "INICIAR NUEVO CICLO" ]] ||
             { echo "Nuevo ciclo cancelado; no se ha modificado el estado."; return 0; }
