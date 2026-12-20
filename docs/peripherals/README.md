@@ -1,5 +1,11 @@
 # Periféricos
 
+**Guía paso a paso · 04 / 08 — Periféricos**
+
+[01 Hardware](../hardware/README.md)  ·  [02 Instalación](../installation/README.md)  ·  [03 Configuración](../configuration/README.md)  ·  **04 Periféricos**  ·  [05 Migración](../migration/README.md)  ·  [06 Mantenimiento](../maintenance/README.md)  ·  [07 Recuperación](../recovery/README.md)  ·  [08 Scripts](../../scripts/README.md)
+
+---
+
 ## BLTouch
 La configuración heredada utiliza BLTouch. Realizar pruebas de sonda y homing de forma controlada antes de imprimir.
 
